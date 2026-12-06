@@ -1,0 +1,62 @@
+# Что нового
+
+Здесь по версиям написано, что изменилось в моде и как это заметно в игре. [English below](#english)
+
+## Следующая версия (готовится)
+
+Эта версия меняет баланс: неуязвимость стала наградой за смелую атаку, а не постоянной защитой. Ещё появились эффект и звук, которые показывают, что неуязвимость снова доступна.
+
+**Баланс**
+- **Общий кулдаун 2 секунды.** После окна неуязвимости новое окно можно получить только через 2 секунды. Кулдаун общий для обоих приёмов. Попадания во время окна и во время кулдауна ничего не дают и окно не продлевают.
+- **Лечение прерывает неуязвимость.** Как только Hornet начинает лечиться, значок гаснет и защита пропадает. Атаки врагов, начатые до лечения, ещё 0,5 секунды не ранят, как и после обычного конца окна.
+- **Ловушки снова ранят.** Неуязвимость защищает только от врагов и взрывов. Шипы, кислота, лава, мороз и другие опасности уровня ранят как обычно.
+- **Бросок иглы даёт 0,7 секунды** вместо 0,8.
+
+**Как это видно и слышно**
+- **Эффект готовности.** Когда кулдаун прошёл, к Hornet слетаются белые штрихи, вспыхивают и расходятся мягким кольцом, как перезарядка теневого рывка в первой Hollow Knight.
+- **Звук готовности.** Вместе с эффектом звучит тихий шёлковый «вдох». Громкость настраивается, 0 выключает звук. Можно поставить свой звук: WAV-файл в папке мода.
+- **Мигание в конце окна** занимает последние 30 % окна у обоих приёмов. Раньше это были последние 0,4 секунды, и короткое окно броска иглы мигало больше половины времени.
+
+**Если обновляетесь со старой версии,** удалите файл `BepInEx\config\local.silksong.nodashattackdamage.cfg`. Иначе в нём останутся старые значения, а часть новых настроек не появится.
+
+## 2.0.1
+
+Первый выпуск.
+
+- **Атака со спринта:** если удар гвоздём попал по врагу (блок тоже считается), Hornet неуязвима 1,5 секунды.
+- **Бросок иглы:** если Hornet долетела до врага и отскочила от него, она неуязвима 0,8 секунды. Отскок от стен и предметов окружения неуязвимости не даёт.
+- Пока действует неуязвимость, урон не проходит никаким путём, включая особые атаки врагов, а захваты врагов не срабатывают.
+- Атака врага, начатая во время неуязвимости, не ранит ещё 0,5 секунды после конца окна.
+- Над Hornet висит светящийся значок: тает к концу окна и мигает перед окончанием. Передний план его закрывает, в меню и на загрузке его нет.
+
+---
+
+<a name="english"></a>
+## English
+
+### Next version (in progress)
+
+This version changes the balance: invulnerability is a reward for a bold strike, not constant protection. A visual and sound cue now shows when it is available again.
+
+**Balance**
+- **Shared 2-second cooldown.** After a window ends, a new one can only be earned 2 seconds later. Both moves share the cooldown. Hits during the window or the cooldown give nothing and do not extend the window.
+- **Healing ends invulnerability.** As soon as Hornet starts to bind, the icon goes out and the protection ends. Enemy attacks that started before the bind still cannot hurt for 0.5 s, as after a normal window end.
+- **Hazards hurt again.** Invulnerability only protects from enemies and explosions. Spikes, acid, lava, frost and other level hazards hurt as usual.
+- **Needle throw gives 0.7 s** instead of 0.8 s.
+
+**Look and sound**
+- **Ready effect.** When the cooldown ends, white streaks fly into Hornet, flash and spread out as a soft ring, like the shadow dash recharge in the first Hollow Knight.
+- **Ready sound.** A quiet silk "inhale" plays with the effect. The volume is adjustable, 0 turns it off. You can use your own WAV file from the mod folder.
+- **The icon blinks for the last 30 % of the window** for both moves. It used to be the last 0.4 s, which was more than half of the short needle throw window.
+
+**Updating from an older version:** delete `BepInEx\config\local.silksong.nodashattackdamage.cfg`, otherwise it keeps old values and some new settings will not appear.
+
+### 2.0.1
+
+First release.
+
+- **Sprint attack:** if the nail hits an enemy (a blocked hit counts too), Hornet is invulnerable for 1.5 s.
+- **Needle throw:** if Hornet reaches an enemy and bounces off it, she is invulnerable for 0.8 s. Bouncing off walls and scenery gives nothing.
+- While invulnerable, no damage gets through, including special enemy attacks, and enemy grabs do not trigger.
+- An enemy attack that started during the window cannot hurt for 0.5 s after the window ends.
+- A glowing icon above Hornet fades toward the end of the window and blinks before it ends. Foreground scenery covers it; it is hidden in menus and on loading screens.
