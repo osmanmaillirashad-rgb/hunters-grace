@@ -80,3 +80,7 @@ A glowing icon above Hornet shows the remaining time. It is a world object, so f
 **Config:** after the first launch, settings are in `BepInEx\config\local.silksong.nodashattackdamage.cfg` (see the table above).
 
 **Bug reports:** set `VerboseLog = true` and attach `BepInEx\LogOutput.log`.
+
+## Лицензия / License
+
+MIT, см. [LICENSE](LICENSE).
