@@ -1,0 +1,66 @@
+# Контекст проекта для Claude
+
+Этот файл читает Claude в каждой новой сессии с этим репозиторием. Здесь собрано то, что выяснили, пока писали мод: как устроен мод, что мы знаем о коде игры и какие ошибки уже были.
+
+## Что это
+
+BepInEx-мод для Hollow Knight: Silksong. Неуязвимость (i-frames) за два приёма:
+- атака гвоздём со спринта, попавшая по врагу (блок врага тоже считается): 1,5 с;
+- бросок иглы (гарпун, автомат `Harpoon Dash`), попавший по врагу: 0,8 с.
+
+Над Hornet во время неуязвимости висит светящийся значок (`indicator_frame.png`, `indicator_glow.png`, рисунок автора мода).
+
+Автор мода пишет на русском и формулирует задачи, код пишет Claude. Отвечать на русском.
+
+## Ветки
+
+- `main`: стабильные версии, только проверенное в игре.
+- `experiments`: эксперименты. Удачное переносится в `main`.
+
+## Сборка
+
+- `net472`, BepInEx 5.4.23, HarmonyX, Unity 6000.0.50 (Mono).
+- Нужны DLL игры и BepInEx, в репозитории их нет и быть не должно (чужой код):
+  - из `Hollow Knight Silksong_Data\Managed\`: `Assembly-CSharp.dll`, `UnityEngine.dll`, `UnityEngine.CoreModule.dll`, `UnityEngine.IMGUIModule.dll`;
+  - из `BepInEx\core\`: `BepInEx.dll`, `0Harmony.dll`.
+- Если файлов в сессии нет, попросить автора прислать их. Затем разложить так же, как в игре (`<папка>/BepInEx/core`, `<папка>/Hollow Knight Silksong_Data/Managed`) и собрать:
+  `dotnet build -c Release -p:SilksongDir=<папка>`
+- .NET SDK ставится через `apt-get install dotnet-sdk-8.0`.
+- Модули Unity 6 вроде `ImageConversionModule` собраны под netstandard 2.1 и не подключаются к net472 (ошибка CS1705). Такие API вызываются через reflection.
+- Типы из модулей, которых нет в csproj (например, `Collider2D` из Physics2DModule), напрямую не использовать: проверять по имени типа.
+
+## Как устроен мод (`Plugin.cs`)
+
+- `SprintAttackPatches`: атака со спринта узнаётся по `IncrementAttackCounter` без `DoAttack` перед ним, пока `cState.isSprinting` (или в пределах `SprintGrace`). Затем мод ждёт `HealthManager.Hit` с типом атаки `Nail` в течение `HitWindow`.
+- `Plugin.OpenWindowFor(seconds, reason)`: открывает окно неуязвимости. Более длинное активное окно не укорачивается.
+- `HeroControllerTakeDamagePatch`: блокирует обычный урон в окне.
+- `HealthGuard`:
+  - блокирует особый урон (`TakeQuickDamage`, `DoSpecialDamage`) и `TakeHealth`;
+  - каждый кадр окна сверяет здоровье и возвращает потерянное через `AddHealth`;
+  - `AttackGrace`: продолжение атаки, начатой в окне, не ранит ещё 0,5 с после окна.
+- `GrabGuard`: в окне игнорирует касания Hornet в действиях PlayMaker `Trigger2dEvent` и `Trigger2dEventLayer` на объектах врагов, поэтому захваты не начинаются.
+- `NeedleThrowWatcher`: следит за автоматом `Harpoon Dash` на герое (сравнение по ссылке, дёшево). На состоянии `Enemy Bounce` открывает окно, только если за этот бросок был `HealthManager.Hit`.
+- `WorldIndicator`: значок рисуется мешем в мире, а не через OnGUI (OnGUI рисуется поверх всего, даже меню паузы). Режим `Natural`: тот же слой сортировки и порядок, что у Hornet, а глубина чуть ближе к камере.
+- `GameStateReader`: значок виден только в состояниях `PLAYING` и `PAUSED` у `GameManager.gameState`.
+- Отладка в секции `[Debug]` конфига: `VerboseLog`, `LogHeroFsm` (переходы всех автоматов Hornet), `LogLayers`, `AlwaysShowIndicator`.
+
+## Что известно о коде игры
+
+- Урон герою: `HeroController.TakeDamage(GameObject, CollisionSide, int, HazardType, DamagePropertyFlags)`. Смерть засчитывается в нём.
+- Особый урон идёт в обход `TakeDamage`: `TakeQuickDamage → DoSpecialDamage(..., canDie, ...) → PlayerData.TakeHealth`. Его вызывают автоматы врагов через `CallMethodProper`.
+- Здоровье: `PlayerData.instance.health`.
+- Попадание по врагу: `HealthManager.Hit(HitInstance)`. В `HitInstance` есть поле `AttackType` (например, `Nail`), у `HealthManager` есть поле `hp`.
+- Автоматы Hornet: `Harpoon Dash`, `Silk Specials`, `Tool Attacks`, `Sprint`, `Nail Arts`, `Crest Attacks`, `Bind` и другие.
+  - Путь броска иглы: `Antic → Dir → Throw → Freeze Needle → Dash To Enemy / Dash → ... → Enemy Bounce → Harpoon Dash End`.
+  - `Enemy Bounce` бывает и при отскоке от окружения.
+- Почти все объекты мира, включая Hornet, на слое сортировки `Default` с порядком 0. Глубина задаётся координатой z. Камера `tk2dCamera` перспективная.
+
+## Уже найденные баги и уроки
+
+- 0 масок, но Hornet жива. Причина: захват врага бьёт двумя путями, особым уроном и обычным `TakeDamage`. Особый снимал маску, а `TakeDamage` со смертью блокировался. Исправлено блокировкой особого урона.
+- Захват запускался, хотя урон блокировался: глушим триггеры врагов (`GrabGuard`).
+- Отскок иглы от окружения давал окно: теперь нужен `HealthManager.Hit`.
+- Конфиг BepInEx сохраняет старые значения: при смене значений по умолчанию автору нужно удалить `BepInEx\config\local.silksong.nodashattackdamage.cfg`.
+- Версия в `BepInPlugin` должна быть числовой (`2.0.1`). С `1.4.0-test` BepInEx мод не загружает.
+- Перед правкой поведения проверять гипотезу по логу (`VerboseLog = true`) или по коду игры.
+- При каждом изменении поднимать `PluginInfo.Version`, чтобы по логу было видно, какая сборка запущена.
