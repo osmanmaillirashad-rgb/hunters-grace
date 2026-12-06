@@ -709,19 +709,20 @@ namespace SilksongNoDashAttackDamage
             {
                 _gatherQueued = false;
                 float sizeK = widthPx / 80f;
-                const int count = 10;
+                const int count = 14;
                 float turn = UnityEngine.Random.Range(0f, 6.28f);
                 for (int i = 0; i < count; i++)
                 {
                     float ang = turn + i * 6.2832f / count + UnityEngine.Random.Range(-0.25f, 0.25f);
-                    float rad = UnityEngine.Random.Range(1.3f, 1.8f);
+                    float rad = UnityEngine.Random.Range(1.4f, 2.0f);
                     _gather.Add(new GatherParticle
                     {
                         Offset = new Vector3(Mathf.Cos(ang) * rad, Mathf.Sin(ang) * rad, 0f),
                         Life = UnityEngine.Random.Range(0.3f, 0.4f),
-                        Size = UnityEngine.Random.Range(3f, 5f) * sizeK * wpp,
+                        Size = UnityEngine.Random.Range(6f, 9f) * sizeK * wpp,
                     });
                 }
+                Plugin.Dbg($"Ready particles spawned: {count}, center {center}, size {6f * sizeK:F1}-{9f * sizeK:F1}px");
             }
             UpdateParticles(dt, center);
         }
@@ -743,7 +744,7 @@ namespace SilksongNoDashAttackDamage
 
                 float k = g.Age / g.Life;
                 Vector3 pos = center + g.Offset * (1f - k * k);              // разгоняются к центру
-                float a = Mathf.Clamp01(k / 0.15f) * (1f - Mathf.SmoothStep(0f, 1f, (k - 0.7f) / 0.3f)) * 0.85f;
+                float a = Mathf.Clamp01(k / 0.1f) * (1f - Mathf.SmoothStep(0f, 1f, (k - 0.75f) / 0.25f));
                 float h = g.Size * (1f - 0.4f * k) / 2f;
                 AddQuad(pos.x - h, pos.x + h, pos.y - h, pos.y + h, 0f, 1f, a, a, pos.z);
             }
@@ -894,7 +895,7 @@ namespace SilksongNoDashAttackDamage
     {
         public const string Guid = "local.silksong.nodashattackdamage";
         public const string Name = "No Damage After Sprint Attack";
-        public const string Version = "2.1.0";
+        public const string Version = "2.1.1";
     }
 
     /// <summary>
