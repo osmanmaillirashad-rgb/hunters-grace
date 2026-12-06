@@ -41,8 +41,7 @@ namespace SilksongNoDashAttackDamage
         internal static ConfigEntry<float> IconOffsetY;
         internal static ConfigEntry<float> IconOpacity;
         internal static HeroController Hero;
-        internal static ConfigEntry<bool> OncePerDash;
-        internal static ConfigEntry<float> WindowCooldown;
+        internal static ConfigEntry<float> Cooldown;
         internal static ConfigEntry<bool> RequireEnemyHit;
         internal static ConfigEntry<float> HitWindow;
         internal static ConfigEntry<bool> RequireDamage;
@@ -74,7 +73,6 @@ namespace SilksongNoDashAttackDamage
         {
             Tracking = true;
             SawSprint = false;
-            WindowUsedThisDash = false;
             TrackDeadline = Time.time + 1.5f;
         }
 
@@ -104,38 +102,28 @@ namespace SilksongNoDashAttackDamage
             OpenWindow();
         }
 
-        internal static float NextAllowedWindow = -999f;
-        internal static bool WindowUsedThisDash;
-
         internal static void OpenWindow()
         {
-            float now = Time.time;
-            if (OncePerDash.Value && WindowUsedThisDash)
-            {
-                Plugin.Dbg("Window skipped: already used for this dash");
-                return;
-            }
-            if (now < NextAllowedWindow)
-            {
-                Plugin.Dbg($"Window skipped: cooldown {NextAllowedWindow - now:F2}s left");
-                return;
-            }
-
-            if (OpenWindowFor(InvulnerabilitySeconds.Value, "sprint attack"))
-            {
-                NextAllowedWindow = InvulnerableUntil + Mathf.Max(0f, WindowCooldown.Value);
-                WindowUsedThisDash = true;
-            }
+            OpenWindowFor(InvulnerabilitySeconds.Value, "sprint attack");
         }
 
-        // Открывает окно на seconds секунд. Более длинное активное окно не укорачивается.
+        // Неуязвимость снова доступна с этого момента: конец окна плюс общий кулдаун.
+        internal static float ReadyAt => InvulnerableUntil + Mathf.Max(0f, Cooldown.Value);
+
+        // Открывает окно на seconds секунд. Пока окно горит или идёт кулдаун, попадания ничего не дают
+        // и кулдаун не продлевают.
         internal static bool OpenWindowFor(float seconds, string reason)
         {
             float now = Time.time;
             seconds = Mathf.Max(0.01f, seconds);
-            if (now + seconds <= InvulnerableUntil)
+            if (now <= InvulnerableUntil)
             {
-                Plugin.Dbg($"Window from {reason} skipped: current window lasts longer");
+                Plugin.Dbg($"Window from {reason} skipped: window is active");
+                return false;
+            }
+            if (now < ReadyAt)
+            {
+                Plugin.Dbg($"Window from {reason} skipped: cooldown {ReadyAt - now:F2}s left");
                 return false;
             }
             WindowDuration = seconds;
@@ -167,10 +155,9 @@ namespace SilksongNoDashAttackDamage
             AllowedAttackTypes = Config.Bind("Balance", "AllowedAttackTypes", "Nail",
                 "Типы атак (через запятую), которые считаются попаданием. Названия смотрите в логе: " +
                 "строка 'Enemy hit: attackType=...'. Пустое значение отключает фильтр.");
-            OncePerDash = Config.Bind("Balance", "OncePerDash", false,
-                "Одно окно неуязвимости на один рывок: спамить атаку в спринте нельзя.");
-            WindowCooldown = Config.Bind("Balance", "WindowCooldown", 0f,
-                "Кулдаун в секундах после окончания окна, пока новое окно открыть нельзя.");
+            Cooldown = Config.Bind("Balance", "Cooldown", 2.0f,
+                "Общий кулдаун на оба приёма: сколько секунд после конца окна неуязвимость недоступна. " +
+                "Попадания во время окна и кулдауна ничего не дают и кулдаун не продлевают.");
             SprintGrace = Config.Bind("General", "SprintGrace", 0.3f,
                 "Атака считается атакой со спринта, если спринт закончился не раньше, чем столько секунд назад.");
             SprintAttackInvulnerable = Config.Bind("General", "SprintAttackInvulnerable", true,
@@ -357,6 +344,8 @@ namespace SilksongNoDashAttackDamage
 
         // Значок рисуется объектом в игровом мире (его рендерит игровая камера),
         // поэтому меню паузы и HUD оказываются поверх него. LateUpdate: после движения героя.
+        private float _readyShownFor = -999f;
+
         private void LateUpdate()
         {
             if (_world == null && !_worldFailed && _frame != null)
@@ -371,6 +360,18 @@ namespace SilksongNoDashAttackDamage
             if (_world == null) return;
 
             bool active = GetIndicatorTime(out float remaining, out float duration);
+
+            // Кулдаун закончился: один раз показываем частицы готовности.
+            if (InvulnerableUntil > 0f && _readyShownFor != InvulnerableUntil && Time.time >= ReadyAt)
+            {
+                _readyShownFor = InvulnerableUntil;
+                if (ShowIndicator.Value && Particles.Value && !AlwaysShowIndicator.Value &&
+                    GameStateReader.IsVisible())
+                {
+                    _world.QueueGather();
+                    Plugin.Dbg("Invulnerability ready again");
+                }
+            }
 
             // Без окна и без догорающих частиц мод здесь ничего не делает.
             if (!ShowIndicator.Value || (!active && !_world.HasParticles))
@@ -472,7 +473,22 @@ namespace SilksongNoDashAttackDamage
         private readonly List<Particle> _particles = new List<Particle>();
         private float _spawnAccum;
 
-        public bool HasParticles => _particles.Count > 0;
+        // Сигнал готовности после кулдауна: белые частицы слетаются к Hornet и гаснут.
+        private struct GatherParticle
+        {
+            public Vector3 Offset;
+            public float Age, Life, Size;
+        }
+
+        private readonly List<GatherParticle> _gather = new List<GatherParticle>();
+        private bool _gatherQueued;
+
+        public bool HasParticles => _particles.Count > 0 || _gather.Count > 0 || _gatherQueued;
+
+        public void QueueGather()
+        {
+            _gatherQueued = true;
+        }
 
         private WorldIndicator(Texture2D icon, Texture2D glow, Rect content, Shader shader)
         {
@@ -603,6 +619,8 @@ namespace SilksongNoDashAttackDamage
         public void ClearParticles()
         {
             _particles.Clear();
+            _gather.Clear();
+            _gatherQueued = false;
             if (_partR != null) _partR.enabled = false;
         }
 
@@ -670,17 +688,52 @@ namespace SilksongNoDashAttackDamage
                     });
                 }
             }
-            UpdateParticles(dt);
+            // Центр Hornet, к которому слетаются частицы готовности.
+            var hr = HeroRenderer(hero);
+            Vector3 center = hr != null ? hr.bounds.center : hero.position;
+            center.z = anchor.z + 0.02f;
+            if (_gatherQueued && wpp > 0f && dt > 0f)
+            {
+                _gatherQueued = false;
+                float sizeK = widthPx / 80f;
+                const int count = 10;
+                float turn = UnityEngine.Random.Range(0f, 6.28f);
+                for (int i = 0; i < count; i++)
+                {
+                    float ang = turn + i * 6.2832f / count + UnityEngine.Random.Range(-0.25f, 0.25f);
+                    float rad = UnityEngine.Random.Range(1.3f, 1.8f);
+                    _gather.Add(new GatherParticle
+                    {
+                        Offset = new Vector3(Mathf.Cos(ang) * rad, Mathf.Sin(ang) * rad, 0f),
+                        Life = UnityEngine.Random.Range(0.3f, 0.4f),
+                        Size = UnityEngine.Random.Range(3f, 5f) * sizeK * wpp,
+                    });
+                }
+            }
+            UpdateParticles(dt, center);
         }
 
-        private void UpdateParticles(float dt)
+        private void UpdateParticles(float dt, Vector3 center)
         {
-            if (_particles.Count == 0)
+            if (_particles.Count == 0 && _gather.Count == 0)
             {
                 _partR.enabled = false;
                 return;
             }
             _v.Clear(); _uv.Clear(); _c.Clear(); _t.Clear();
+            for (int i = _gather.Count - 1; i >= 0; i--)
+            {
+                var g = _gather[i];
+                g.Age += dt;
+                if (g.Age >= g.Life) { _gather.RemoveAt(i); continue; }
+                _gather[i] = g;
+
+                float k = g.Age / g.Life;
+                Vector3 pos = center + g.Offset * (1f - k * k);              // разгоняются к центру
+                float a = Mathf.Clamp01(k / 0.15f) * (1f - Mathf.SmoothStep(0f, 1f, (k - 0.7f) / 0.3f)) * 0.85f;
+                float h = g.Size * (1f - 0.4f * k) / 2f;
+                AddQuad(pos.x - h, pos.x + h, pos.y - h, pos.y + h, 0f, 1f, a, a, pos.z);
+            }
             for (int i = _particles.Count - 1; i >= 0; i--)
             {
                 var p = _particles[i];
@@ -698,7 +751,7 @@ namespace SilksongNoDashAttackDamage
             _parts.transform.rotation = Quaternion.identity;
             _parts.transform.localScale = Vector3.one;
             Apply(_partMesh);
-            _partR.enabled = _particles.Count > 0;
+            _partR.enabled = _particles.Count > 0 || _gather.Count > 0;
         }
 
         // Картинка, тающая симметрично к центру, с мягким краем шириной feather (доля холста).
