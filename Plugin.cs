@@ -60,6 +60,8 @@ namespace SilksongNoDashAttackDamage
         internal static ConfigEntry<bool> NeedleThrowRequireHit;
         internal static ConfigEntry<bool> VerboseLog;
         internal static ConfigEntry<bool> HotReload;
+        internal static ConfigEntry<float> EndSoundVolume;
+        internal static ConfigEntry<string> EndSoundFile;
 
         internal static void Dbg(string message)
         {
@@ -233,6 +235,11 @@ namespace SilksongNoDashAttackDamage
             GuardHealth = Config.Bind("General", "GuardHealth", true,
                 "Страховка: если здоровье всё же упало во время неуязвимости (урон прошёл в обход TakeDamage), " +
                 "мод блокирует TakeHealth и возвращает потерянные маски.");
+            EndSoundVolume = Config.Bind("Sound", "EndSoundVolume", 0.5f,
+                "Громкость тихого «выдоха» в момент, когда неуязвимость закончилась (0 = без звука, 1 = максимум). " +
+                "Звук идёт через громкость звуков игры.");
+            EndSoundFile = Config.Bind("Sound", "EndSoundFile", "",
+                "Свой звук конца окна: WAV (16 бит PCM) в папке мода, например end.wav. Пусто = встроенный «выдох».");
             HotReload = Config.Bind("Debug", "HotReload", true,
                 "Перечитывать конфиг прямо в игре, как только файл сохранён. Без перезапуска не меняются: " +
                 "BlockGrabs, LogHeroFsm, LogHeroMethodCalls, IconFrameFile, IconGlowFile.");
@@ -398,8 +405,18 @@ namespace SilksongNoDashAttackDamage
             }
         }
 
+        private float _endSoundFor = -999f;
+
         private void Update()
         {
+            // Окно закончилось (само или прервано лечением): один раз играем «выдох».
+            if (InvulnerableUntil > 0f && _endSoundFor != InvulnerableUntil && Time.time > InvulnerableUntil)
+            {
+                _endSoundFor = InvulnerableUntil;
+                if (Time.time - InvulnerableUntil < 0.25f && EndSoundVolume.Value > 0f && GameStateReader.IsVisible())
+                    EndSound.Play(EndSoundVolume.Value, Path.GetDirectoryName(Info.Location), EndSoundFile.Value);
+            }
+
             if (_cfgChanged)
             {
                 _cfgChanged = false;
@@ -1085,7 +1102,7 @@ namespace SilksongNoDashAttackDamage
     {
         public const string Guid = "local.silksong.nodashattackdamage";
         public const string Name = "No Damage After Sprint Attack";
-        public const string Version = "2.2.0";
+        public const string Version = "2.3.0";
     }
 
     /// <summary>
@@ -1406,6 +1423,172 @@ namespace SilksongNoDashAttackDamage
             }
             if (st != null) return st == "PLAYING" || st == "PAUSED";
             return true; // состояние неизвестно: значок всё равно под интерфейсом
+        }
+    }
+
+    /// <summary>
+    /// Звук конца окна. Модуль звука Unity 6 (netstandard 2.1) к net472 не подключается,
+    /// поэтому AudioClip и AudioSource используются через reflection.
+    /// </summary>
+    internal static class EndSound
+    {
+        private const BindingFlags Flags = BindingFlags.Public | BindingFlags.Instance;
+        private static bool _failed;
+        private static Type _clipT, _srcT;
+        private static Component _src;
+        private static object _clip;
+        private static string _clipKey;
+        private static bool _mixerSet;
+
+        public static void Play(float volume, string dir, string file)
+        {
+            if (_failed) return;
+            try
+            {
+                if (_srcT == null && !Resolve()) return;
+                string key = string.IsNullOrEmpty(file) ? "" : file.Trim();
+                if (_clip == null || _clipKey != key)
+                {
+                    _clipKey = key;
+                    _clip = null;
+                    if (key.Length > 0) _clip = LoadWav(Path.Combine(dir, key));
+                    if (_clip == null) _clip = MakeClip("SprintIFrameExhale", Synthesize(44100), 1, 44100);
+                }
+                if (_src == null)
+                {
+                    var go = new GameObject("SprintIFrameAudio");
+                    UnityEngine.Object.DontDestroyOnLoad(go);
+                    _src = go.AddComponent(_srcT);
+                    Set(_src, "playOnAwake", false);
+                    Set(_src, "spatialBlend", 0f);
+                    _mixerSet = false;
+                }
+                if (!_mixerSet) _mixerSet = CopyMixerFromHero();
+                float v = Mathf.Clamp01(volume);
+                _srcT.GetMethod("PlayOneShot", new[] { _clipT, typeof(float) }).Invoke(_src, new[] { _clip, (object)v });
+                Plugin.Dbg($"End sound played (volume {v:F2}{(_mixerSet ? "" : ", no game mixer")})");
+            }
+            catch (Exception e)
+            {
+                _failed = true;
+                Plugin.Log.LogWarning($"End sound disabled: {e.Message}");
+            }
+        }
+
+        private static bool Resolve()
+        {
+            _clipT = Type.GetType("UnityEngine.AudioClip, UnityEngine.AudioModule") ?? AccessTools.TypeByName("UnityEngine.AudioClip");
+            _srcT = Type.GetType("UnityEngine.AudioSource, UnityEngine.AudioModule") ?? AccessTools.TypeByName("UnityEngine.AudioSource");
+            if (_clipT == null || _srcT == null)
+            {
+                _failed = true;
+                Plugin.Log.LogWarning("End sound disabled: AudioClip/AudioSource not found");
+                return false;
+            }
+            return true;
+        }
+
+        private static void Set(object o, string prop, object value) =>
+            o.GetType().GetProperty(prop, Flags).SetValue(o, value, null);
+
+        // Тот же канал микшера, что у звуков Hornet: работает громкость звуков из настроек игры.
+        private static bool CopyMixerFromHero()
+        {
+            var hero = Plugin.Hero;
+            if (hero == null) return false;
+            var mixerProp = _srcT.GetProperty("outputAudioMixerGroup", Flags);
+            foreach (var c in hero.GetComponentsInChildren(_srcT, true))
+            {
+                object g = mixerProp.GetValue(c, null);
+                if (g is UnityEngine.Object uo && uo != null)
+                {
+                    mixerProp.SetValue(_src, g, null);
+                    Plugin.Dbg($"End sound: mixer group {uo.name}");
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static object MakeClip(string name, float[] data, int channels, int rate)
+        {
+            var create = _clipT.GetMethod("Create", BindingFlags.Public | BindingFlags.Static, null,
+                new[] { typeof(string), typeof(int), typeof(int), typeof(int), typeof(bool) }, null);
+            object clip = create.Invoke(null, new object[] { name, data.Length / channels, channels, rate, false });
+            _clipT.GetMethod("SetData", new[] { typeof(float[]), typeof(int) }).Invoke(clip, new object[] { data, 0 });
+            return clip;
+        }
+
+        // Тихий выдох: шум, отфильтрованный всё ниже по частоте, с мягкой атакой и быстрым затуханием.
+        internal static float[] Synthesize(int rate)
+        {
+            const float len = 0.42f, attack = 0.035f, decay = 0.09f;
+            int n = (int)(len * rate);
+            var o = new float[n];
+            uint seed = 12345;
+            float lp1 = 0f, lp2 = 0f, hpIn = 0f, hpOut = 0f, peak = 0f;
+            float hpA = 1f / (1f + 2f * Mathf.PI * 250f / rate);
+            for (int i = 0; i < n; i++)
+            {
+                float t = (float)i / rate;
+                seed = seed * 1664525u + 1013904223u;
+                float noise = ((seed >> 8) / 8388608f) - 1f;
+                float cutoff = Mathf.Lerp(3200f, 700f, Mathf.Sqrt(t / len));
+                float a = 1f - Mathf.Exp(-2f * Mathf.PI * cutoff / rate);
+                lp1 += a * (noise - lp1);
+                lp2 += a * (lp1 - lp2);
+                hpOut = hpA * (hpOut + lp2 - hpIn);
+                hpIn = lp2;
+                float env = t < attack ? Mathf.Sin(0.5f * Mathf.PI * t / attack)
+                                       : Mathf.Exp(-(t - attack) / decay);
+                env *= Mathf.Clamp01((len - t) / 0.05f);
+                o[i] = hpOut * env;
+                peak = Mathf.Max(peak, Mathf.Abs(o[i]));
+            }
+            float k = peak > 0f ? 0.45f / peak : 0f;
+            for (int i = 0; i < n; i++) o[i] *= k;
+            return o;
+        }
+
+        private static object LoadWav(string path)
+        {
+            try
+            {
+                if (!File.Exists(path)) { Plugin.Log.LogWarning($"End sound file not found: {path}"); return null; }
+                byte[] b = File.ReadAllBytes(path);
+                if (b.Length < 44 || Encoding.ASCII.GetString(b, 0, 4) != "RIFF" || Encoding.ASCII.GetString(b, 8, 4) != "WAVE")
+                    throw new Exception("not a WAV file");
+                int pos = 12, channels = 0, rate = 0, bits = 0, fmt = 0;
+                while (pos + 8 <= b.Length)
+                {
+                    string id = Encoding.ASCII.GetString(b, pos, 4);
+                    int size = BitConverter.ToInt32(b, pos + 4);
+                    int body = pos + 8;
+                    if (id == "fmt ")
+                    {
+                        fmt = BitConverter.ToInt16(b, body);
+                        channels = BitConverter.ToInt16(b, body + 2);
+                        rate = BitConverter.ToInt32(b, body + 4);
+                        bits = BitConverter.ToInt16(b, body + 14);
+                    }
+                    else if (id == "data")
+                    {
+                        if (fmt != 1 || bits != 16 || channels < 1) throw new Exception("only 16-bit PCM is supported");
+                        size = Math.Min(size, b.Length - body);
+                        var data = new float[size / 2];
+                        for (int i = 0; i < data.Length; i++) data[i] = BitConverter.ToInt16(b, body + i * 2) / 32768f;
+                        Plugin.Log.LogInfo($"End sound loaded: {Path.GetFileName(path)} ({channels} ch, {rate} Hz)");
+                        return MakeClip("SprintIFrameEndCustom", data, channels, rate);
+                    }
+                    pos = body + size + (size & 1);
+                }
+                throw new Exception("no data chunk");
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning($"End sound file {path}: {e.Message}; using the built-in sound");
+                return null;
+            }
         }
     }
 
