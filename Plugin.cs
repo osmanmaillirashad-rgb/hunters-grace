@@ -59,6 +59,7 @@ namespace SilksongNoDashAttackDamage
         internal static ConfigEntry<float> NeedleThrowSeconds;
         internal static ConfigEntry<bool> NeedleThrowRequireHit;
         internal static ConfigEntry<bool> VerboseLog;
+        internal static ConfigEntry<bool> HotReload;
 
         internal static void Dbg(string message)
         {
@@ -232,6 +233,9 @@ namespace SilksongNoDashAttackDamage
             GuardHealth = Config.Bind("General", "GuardHealth", true,
                 "Страховка: если здоровье всё же упало во время неуязвимости (урон прошёл в обход TakeDamage), " +
                 "мод блокирует TakeHealth и возвращает потерянные маски.");
+            HotReload = Config.Bind("Debug", "HotReload", true,
+                "Перечитывать конфиг прямо в игре, как только файл сохранён. Без перезапуска не меняются: " +
+                "BlockGrabs, LogHeroFsm, LogHeroMethodCalls, IconFrameFile, IconGlowFile.");
             VerboseLog = Config.Bind("Debug", "VerboseLog", false,
                 "Подробный лог: атаки, попадания, окна неуязвимости, полученный и заблокированный урон.");
             LogHeroFsm = Config.Bind("Debug", "LogHeroFsm", false,
@@ -241,6 +245,8 @@ namespace SilksongNoDashAttackDamage
                 "Писать в лог каждое изменение bool-состояний героя (для поиска имени спринта).");
 
             LoadIcon();
+            if (HotReload.Value)
+                StartConfigWatcher();
 
             var harmony = new Harmony(PluginInfo.Guid);
             harmony.PatchAll();
@@ -363,6 +369,66 @@ namespace SilksongNoDashAttackDamage
         // Значок рисуется объектом в игровом мире (его рендерит игровая камера),
         // поэтому меню паузы и HUD оказываются поверх него. LateUpdate: после движения героя.
         private float _readyShownFor = -999f;
+
+        // Перезагрузка конфига на лету: FileSystemWatcher срабатывает в другом потоке,
+        // поэтому он только ставит флаг, а перечитываем файл в Update на главном потоке.
+        private FileSystemWatcher _cfgWatcher;
+        private volatile bool _cfgChanged;
+        private float _cfgReloadAt = -1f;
+
+        private void StartConfigWatcher()
+        {
+            try
+            {
+                string path = Config.ConfigFilePath;
+                _cfgWatcher = new FileSystemWatcher(Path.GetDirectoryName(path), Path.GetFileName(path))
+                {
+                    NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName
+                };
+                FileSystemEventHandler onChange = (s, e) => _cfgChanged = true;
+                _cfgWatcher.Changed += onChange;
+                _cfgWatcher.Created += onChange;
+                _cfgWatcher.Renamed += (s, e) => _cfgChanged = true;
+                _cfgWatcher.EnableRaisingEvents = true;
+                Logger.LogInfo("Config hot reload is on: save the config file to apply changes in game");
+            }
+            catch (Exception e)
+            {
+                Logger.LogWarning($"Config hot reload unavailable: {e.Message}");
+            }
+        }
+
+        private void Update()
+        {
+            if (_cfgChanged)
+            {
+                _cfgChanged = false;
+                _cfgReloadAt = Time.unscaledTime + 0.3f; // редактор может писать файл в несколько приёмов
+            }
+            if (_cfgReloadAt < 0f || Time.unscaledTime < _cfgReloadAt) return;
+            _cfgReloadAt = -1f;
+
+            bool save = Config.SaveOnConfigSet;
+            try
+            {
+                Config.SaveOnConfigSet = false; // иначе перечитывание перезапишет файл и снова вызовет перезагрузку
+                Config.Reload();
+                Logger.LogInfo("Config reloaded");
+            }
+            catch (Exception e)
+            {
+                Logger.LogWarning($"Config reload failed: {e.Message}");
+            }
+            finally
+            {
+                Config.SaveOnConfigSet = save;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_cfgWatcher != null) _cfgWatcher.Dispose();
+        }
 
         private void LateUpdate()
         {
@@ -901,7 +967,7 @@ namespace SilksongNoDashAttackDamage
     {
         public const string Guid = "local.silksong.nodashattackdamage";
         public const string Name = "No Damage After Sprint Attack";
-        public const string Version = "2.1.2";
+        public const string Version = "2.1.3";
     }
 
     /// <summary>
