@@ -1013,7 +1013,9 @@ namespace SilksongNoDashAttackDamage
                         float t = (dx + 1f) / 2f;                         // 0..1 вдоль
                         float half = 0.28f * Mathf.Pow(Mathf.Sin(Mathf.PI * t), 0.8f) * (0.6f + 0.4f * t);
                         float d = Mathf.Abs(dy);
-                        a = half <= 0f ? 0f : Mathf.Clamp01(1f - Mathf.SmoothStep(half * 0.5f, half, d));
+                        // Mathf.SmoothStep(from, to, t) в Unity интерполирует между from и to, а не даёт
+                        // ступеньку 0..1 по границам, поэтому ступенька считается своей функцией.
+                        a = half <= 0f ? 0f : Mathf.Clamp01(1f - Step01((d - half * 0.5f) / (half * 0.5f)));
                     }
                     px[y * w + x] = new Color32(255, 255, 255, (byte)(a * 255));
                 }
@@ -1022,6 +1024,12 @@ namespace SilksongNoDashAttackDamage
             tex.wrapMode = TextureWrapMode.Clamp;
             tex.hideFlags = HideFlags.HideAndDontSave; // иначе выгрузка ресурсов при смене локации убьёт текстуру
             return tex;
+        }
+
+        private static float Step01(float t)
+        {
+            t = Mathf.Clamp01(t);
+            return t * t * (3f - 2f * t);
         }
 
         private static Texture2D MakeDotTexture()
@@ -1109,7 +1117,7 @@ namespace SilksongNoDashAttackDamage
     {
         public const string Guid = "local.silksong.nodashattackdamage";
         public const string Name = "No Damage After Sprint Attack";
-        public const string Version = "2.3.2";
+        public const string Version = "2.3.3";
     }
 
     /// <summary>
