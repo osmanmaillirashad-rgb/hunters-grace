@@ -4,7 +4,7 @@
 
 ## Что это
 
-BepInEx-мод «Hunter's Grace» (раньше «No Damage After Sprint Attack») для Hollow Knight: Silksong. GUID `silksong.huntersgrace`, сборка, пространство имён и папка мода `HuntersGrace`, конфиг `BepInEx\config\silksong.huntersgrace.cfg`. До 2.6.0 внутренние имена были `local.silksong.nodashattackdamage` и `SilksongNoDashAttackDamage`. Неуязвимость (i-frames) за два приёма:
+BepInEx-мод «Hunter's Grace» (раньше «No Damage After Sprint Attack») для Hollow Knight: Silksong. GUID `silksong.huntersgrace`, сборка, пространство имён и папка мода `HuntersGrace`, конфиг `BepInEx\config\silksong.huntersgrace.cfg`. Под старым названием вышла версия 2.0.1 (внутренние имена `local.silksong.nodashattackdamage` и `SilksongNoDashAttackDamage`), под новым нумерация начата заново с 1.0.0. Тестовые сборки между ними нумеровались 2.1–3.0, в старых логах они встречаются. Неуязвимость (i-frames) за два приёма:
 - атака гвоздём со спринта, попавшая по врагу (блок врага тоже считается): 1,5 с;
 - бросок иглы (гарпун, автомат `Harpoon Dash`), попавший по врагу: 0,7 с.
 

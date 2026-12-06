@@ -2,9 +2,9 @@
 
 Здесь по версиям написано, что изменилось в моде и как это заметно в игре. [English below](#english)
 
-## 3.0.0
+## 1.0.0
 
-**Мод переименован в «Hunter's Grace»** (раньше «No Damage After Sprint Attack»): он давно защищает не только после атаки со спринта.
+**Первая версия под новым названием «Hunter's Grace»** (раньше «No Damage After Sprint Attack»): мод давно защищает не только после атаки со спринта, поэтому нумерация версий начинается заново.
 
 Эта версия меняет баланс: неуязвимость стала наградой за смелую атаку, а не постоянной защитой. Ещё появились эффект и звук, которые показывают, что неуязвимость снова доступна.
 
@@ -21,7 +21,9 @@
 
 **Если обновляетесь с 2.0.1,** удалите старую папку `BepInEx\plugins\SilksongNoDashAttackDamage` и старый файл настроек `BepInEx\config\local.silksong.nodashattackdamage.cfg`. Вместе с названием сменились папка мода (`HuntersGrace`) и файл настроек (`silksong.huntersgrace.cfg`), так что настройки придётся выставить заново, если вы их меняли.
 
-## 2.0.1
+## No Damage After Sprint Attack 2.0.1
+
+Так мод назывался до переименования.
 
 Первый выпуск.
 
@@ -36,9 +38,9 @@
 <a name="english"></a>
 ## English
 
-### 3.0.0
+### 1.0.0
 
-**The mod is renamed to Hunter's Grace** (formerly No Damage After Sprint Attack), since it no longer covers only the sprint attack.
+**First version under the new name Hunter's Grace** (formerly No Damage After Sprint Attack), since the mod no longer covers only the sprint attack. Version numbers start over.
 
 This version changes the balance: invulnerability is a reward for a bold strike, not constant protection. A visual and sound cue now shows when it is available again.
 
@@ -55,7 +57,9 @@ This version changes the balance: invulnerability is a reward for a bold strike,
 
 **Updating from 2.0.1:** delete the old `BepInEx\plugins\SilksongNoDashAttackDamage` folder and the old `BepInEx\config\local.silksong.nodashattackdamage.cfg`. The mod folder (`HuntersGrace`) and the config file (`silksong.huntersgrace.cfg`) were renamed along with the mod, so re-apply any settings you had changed.
 
-### 2.0.1
+### No Damage After Sprint Attack 2.0.1
+
+The mod's name before the rename.
 
 First release.
 

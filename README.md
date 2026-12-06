@@ -2,7 +2,7 @@
 
 *Short invulnerability after bold nail and needle strikes.*
 
-Версия 3.0.0 · BepInEx 5 · [English below](#english) · [Что нового](CHANGELOG.md)
+Версия 1.0.0 · BepInEx 5 · [English below](#english) · [Что нового](CHANGELOG.md)
 
 Игра наказывает за смелую атаку: после атаки со спринта или броска иглы Hornet какое-то время не может уклониться. Мод даёт за такую атаку короткую неуязвимость, если удар попал по врагу:
 

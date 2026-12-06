@@ -1116,7 +1116,7 @@ namespace HuntersGrace
     {
         public const string Guid = "silksong.huntersgrace";
         public const string Name = "Hunter's Grace";
-        public const string Version = "3.0.0";
+        public const string Version = "1.0.0";
     }
 
     /// <summary>
