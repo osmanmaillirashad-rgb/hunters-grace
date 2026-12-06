@@ -210,7 +210,7 @@ namespace HuntersGrace
                 "ТЕСТ: индикатор показывается по кругу без атаки (появление, таяние, мигание, пауза). " +
                 "Для обычной игры поставьте false.");
             Particles = Config.Bind("Indicator", "Particles", true,
-                "Белые частицы, поднимающиеся от значка, пока действует неуязвимость.");
+                "Белые частицы: поднимаются от значка, пока действует неуязвимость, и слетаются к Hornet, когда неуязвимость снова доступна.");
             ParticleRate = Config.Bind("Indicator", "ParticleRate", 14f,
                 "Сколько частиц появляется в секунду.");
             LogHeroMethodCalls = Config.Bind("Debug", "LogHeroMethodCalls", false,
@@ -241,7 +241,7 @@ namespace HuntersGrace
                 "Свой звук готовности: WAV (16 бит PCM) в папке мода, например end.wav. Пусто = встроенный «вдох».");
             TestSoundOnReload = Config.Bind("Debug", "TestSoundOnReload", false,
                 "ТЕСТ: проигрывать звук готовности каждый раз, когда конфиг перечитан (сохраните файл в игре, чтобы послушать).");
-            HotReload = Config.Bind("Debug", "HotReload", true,
+            HotReload = Config.Bind("Debug", "HotReload", false,
                 "Перечитывать конфиг прямо в игре, как только файл сохранён. Без перезапуска не меняются: " +
                 "BlockGrabs, LogHeroFsm, LogHeroMethodCalls, IconFrameFile, IconGlowFile.");
             VerboseLog = Config.Bind("Debug", "VerboseLog", false,
@@ -1116,7 +1116,7 @@ namespace HuntersGrace
     {
         public const string Guid = "silksong.huntersgrace";
         public const string Name = "Hunter's Grace";
-        public const string Version = "2.6.0";
+        public const string Version = "3.0.0";
     }
 
     /// <summary>

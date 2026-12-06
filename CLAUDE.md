@@ -6,7 +6,9 @@
 
 BepInEx-мод «Hunter's Grace» (раньше «No Damage After Sprint Attack») для Hollow Knight: Silksong. GUID `silksong.huntersgrace`, сборка, пространство имён и папка мода `HuntersGrace`, конфиг `BepInEx\config\silksong.huntersgrace.cfg`. До 2.6.0 внутренние имена были `local.silksong.nodashattackdamage` и `SilksongNoDashAttackDamage`. Неуязвимость (i-frames) за два приёма:
 - атака гвоздём со спринта, попавшая по врагу (блок врага тоже считается): 1,5 с;
-- бросок иглы (гарпун, автомат `Harpoon Dash`), попавший по врагу: 0,8 с.
+- бросок иглы (гарпун, автомат `Harpoon Dash`), попавший по врагу: 0,7 с.
+
+После окна общий кулдаун 2 с, лечение (Bind) прерывает окно, ловушки и мороз не блокируются. Когда кулдаун прошёл, играет эффект готовности и звук.
 
 Над Hornet во время неуязвимости висит светящийся значок (`indicator_frame.png`, `indicator_glow.png`, рисунок автора мода).
 
@@ -49,7 +51,7 @@ BepInEx-мод «Hunter's Grace» (раньше «No Damage After Sprint Attack�
 - Эффект готовности (`UpdateReadyFx`): когда кулдаун прошёл, к Hornet слетаются штрихи, потом вспышка и расходящееся кольцо (по образцу перезарядки теневого рывка в Hollow Knight). Текстуры создаются кодом (`MakeFxTexture`).
 - `EndSound`: шёлковый «вдох» с басом в момент готовности. Звук синтезируется кодом при первом проигрывании, можно заменить своим WAV (`EndSoundFile`). Идёт через микшер `Actors` с героя, поэтому действует громкость звуков игры.
 - `GameStateReader`: значок виден только в состояниях `PLAYING` и `PAUSED` у `GameManager.gameState`.
-- Отладка в секции `[Debug]` конфига: `VerboseLog`, `LogHeroFsm` (переходы всех автоматов Hornet), `LogLayers`, `AlwaysShowIndicator`.
+- Отладка в секции `[Debug]` конфига: `VerboseLog`, `HotReload` (перечитывать конфиг в игре при сохранении; в релизе выключен, для тестов включать), `TestSoundOnReload`, `LogHeroFsm` (переходы всех автоматов Hornet), `LogLayers`, `AlwaysShowIndicator`.
 
 ## Что известно о коде игры
 
@@ -74,3 +76,10 @@ BepInEx-мод «Hunter's Grace» (раньше «No Damage After Sprint Attack�
 - Текстуры, материалы и звуки, созданные кодом, помечаются `HideFlags.HideAndDontSave`, чтобы их не выгрузила смена локации.
 - Перед правкой поведения проверять гипотезу по логу (`VerboseLog = true`) или по коду игры.
 - При каждом изменении поднимать `PluginInfo.Version`, чтобы по логу было видно, какая сборка запущена.
+
+## Релиз
+
+1. В `experiments`: значения по умолчанию для игроков (`HotReload`, `VerboseLog` и прочая отладка выключены), версия в `PluginInfo.Version`, раздел «Следующая версия» в `CHANGELOG.md` получает номер, README отражает текущие настройки, статусы в `docs/DESIGN.md`.
+2. Архив `HuntersGrace-<версия>.zip`: `BepInEx/plugins/HuntersGrace/` (`HuntersGrace.dll`, `indicator_frame.png`, `indicator_glow.png`) и в корне `README.md`, `CHANGELOG.md`, `LICENSE`.
+3. Автор ставит архив и коротко проверяет в игре. Только потом `experiments` сливается в `main`.
+4. Тег и релиз на GitHub автор создаёт сам через сайт (у сессии нет прав на теги).

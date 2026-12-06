@@ -2,7 +2,7 @@
 
 Здесь по версиям написано, что изменилось в моде и как это заметно в игре. [English below](#english)
 
-## Следующая версия (готовится)
+## 3.0.0
 
 **Мод переименован в «Hunter's Grace»** (раньше «No Damage After Sprint Attack»): он давно защищает не только после атаки со спринта.
 
@@ -36,7 +36,7 @@
 <a name="english"></a>
 ## English
 
-### Next version (in progress)
+### 3.0.0
 
 **The mod is renamed to Hunter's Grace** (formerly No Damage After Sprint Attack), since it no longer covers only the sprint attack.
 
