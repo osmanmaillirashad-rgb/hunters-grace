@@ -193,10 +193,10 @@ namespace SilksongNoDashAttackDamage
                 "Непрозрачность значка от 0 до 1.");
             BlinkFraction = Config.Bind("Indicator", "BlinkFraction", 0.3f,
                 "Какую долю окна в конце значок мерцает (0.3 = последние 30 %). Одинаково для обоих приёмов.");
-            ReadyParticleSize = Config.Bind("Indicator", "ReadyParticleSize", 14f,
-                "Размер частиц готовности (слетаются к Hornet после кулдауна), в пикселях при высоте экрана 1080.");
-            ReadyParticleRadius = Config.Bind("Indicator", "ReadyParticleRadius", 3.0f,
-                "С какого расстояния от центра Hornet слетаются частицы готовности (в игровых единицах).");
+            ReadyParticleSize = Config.Bind("Indicator", "ReadyParticleSize", 55f,
+                "Длина штрихов эффекта готовности (слетаются к Hornet после кулдауна), в пикселях при высоте экрана 1080.");
+            ReadyParticleRadius = Config.Bind("Indicator", "ReadyParticleRadius", 2.2f,
+                "С какого расстояния от центра Hornet слетаются штрихи готовности (в игровых единицах). Кольцо расходится до 3/4 этого расстояния.");
             SortingMode = Config.Bind("Indicator", "SortingMode", "Natural",
                 "Как значок сортируется с объектами мира. " +
                 "Natural: как объект игры, по глубине чуть ближе Hornet (передний план закрывает значок, как и её). " +
@@ -558,21 +558,29 @@ namespace SilksongNoDashAttackDamage
         private readonly List<Particle> _particles = new List<Particle>();
         private float _spawnAccum;
 
-        // Сигнал готовности после кулдауна: белые частицы слетаются к Hornet и гаснут.
-        private struct GatherParticle
+        // Сигнал готовности после кулдауна (~0,5 с): белые штрихи слетаются к центру Hornet,
+        // в точке схождения короткая вспышка, затем от Hornet расходится мягкое кольцо и тает.
+        private struct Streak
         {
-            public Vector3 Offset;
-            public float Age, Life, Size;
+            public float Angle, Delay, Dist, Len;
         }
 
-        private readonly List<GatherParticle> _gather = new List<GatherParticle>();
-        private bool _gatherQueued;
+        private const float StreakTime = 0.13f, FlashStart = 0.13f, FlashTime = 0.08f,
+                            RingStart = 0.15f, RingTime = 0.32f, FxTotal = 0.5f;
 
-        public bool HasParticles => _particles.Count > 0 || _gather.Count > 0 || _gatherQueued;
+        private Texture2D _fxTex;              // атлас: слева кольцо, справа веретено штриха
+        private GameObject _fxGo;
+        private Mesh _fxMesh;
+        private MeshRenderer _fxR;
+        private readonly List<Streak> _streaks = new List<Streak>();
+        private bool _fxQueued, _fxActive;
+        private float _fxAge, _fxRingR, _fxFlash;
+
+        public bool HasParticles => _particles.Count > 0 || _fxQueued || _fxActive;
 
         public void QueueGather()
         {
-            _gatherQueued = true;
+            _fxQueued = true;
         }
 
         private WorldIndicator(Texture2D icon, Texture2D glow, Rect content, Shader shader)
@@ -582,6 +590,7 @@ namespace SilksongNoDashAttackDamage
             _content = content;
             _shader = shader;
             _dot = MakeDotTexture();
+            _fxTex = MakeFxTexture();
             var layers = SortingLayer.layers;
             _sortLayer = layers.Length > 0 ? layers[layers.Length - 1].id : 0; // верхний слой сортировки
         }
@@ -614,6 +623,13 @@ namespace SilksongNoDashAttackDamage
                 _parts.layer = layer;
                 UnityEngine.Object.DontDestroyOnLoad(_parts);
                 _partR = MakeRenderer(_parts, null, _dot, Order - 1, out _partMesh);
+            }
+            if (_fxGo == null)
+            {
+                _fxGo = new GameObject("SprintIFrameReadyFx");
+                _fxGo.layer = layer;
+                UnityEngine.Object.DontDestroyOnLoad(_fxGo);
+                _fxR = MakeRenderer(_fxGo, null, _fxTex, Order - 1, out _fxMesh);
             }
             if (_root.transform.parent != hero)
                 _root.transform.SetParent(hero, false);
@@ -675,6 +691,7 @@ namespace SilksongNoDashAttackDamage
             }
             int step = Natural && hr != null ? 0 : 1;
             SetSorting(_partR, layer, order - step);
+            SetSorting(_fxR, layer, order - step);
             SetSorting(_glowR, layer, order);
             SetSorting(_iconR, layer, order + step);
         }
@@ -699,13 +716,15 @@ namespace SilksongNoDashAttackDamage
             if (_iconR != null) _iconR.enabled = false;
             if (_glowR != null) _glowR.enabled = false;
             if (_partR != null) _partR.enabled = false;
+            if (_fxR != null) _fxR.enabled = false;
         }
 
         public void ClearParticles()
         {
             _particles.Clear();
-            _gather.Clear();
-            _gatherQueued = false;
+            _fxQueued = false;
+            _fxActive = false;
+            if (_fxR != null) _fxR.enabled = false;
             if (_partR != null) _partR.enabled = false;
         }
 
@@ -773,53 +792,116 @@ namespace SilksongNoDashAttackDamage
                     });
                 }
             }
-            // Центр Hornet, к которому слетаются частицы готовности.
+            // Точка схождения: центр Hornet, чуть выше середины спрайта.
             var hr = HeroRenderer(hero);
-            Vector3 center = hr != null ? hr.bounds.center : hero.position;
-            center.z = anchor.z + 0.02f;
-            if (_gatherQueued && wpp > 0f && dt > 0f)
+            Vector3 center = hero.position;
+            if (hr != null)
             {
-                _gatherQueued = false;
+                var bnd = hr.bounds;
+                center = bnd.center + new Vector3(0f, bnd.extents.y * 0.2f, 0f);
+            }
+            center.z = anchor.z + 0.02f;
+            if (_fxQueued && wpp > 0f && dt > 0f)
+            {
+                _fxQueued = false;
                 float sizeK = widthPx / 80f;
-                const int count = 14;
+                float R = Mathf.Max(0.2f, Plugin.ReadyParticleRadius.Value);
+                float len = Plugin.ReadyParticleSize.Value * sizeK * wpp;
+                const int count = 10;
                 float turn = UnityEngine.Random.Range(0f, 6.28f);
+                _streaks.Clear();
                 for (int i = 0; i < count; i++)
                 {
-                    float ang = turn + i * 6.2832f / count + UnityEngine.Random.Range(-0.25f, 0.25f);
-                    float rad = Plugin.ReadyParticleRadius.Value * UnityEngine.Random.Range(0.85f, 1.15f);
-                    _gather.Add(new GatherParticle
+                    _streaks.Add(new Streak
                     {
-                        Offset = new Vector3(Mathf.Cos(ang) * rad, Mathf.Sin(ang) * rad, 0f),
-                        Life = UnityEngine.Random.Range(0.3f, 0.4f),
-                        Size = Plugin.ReadyParticleSize.Value * UnityEngine.Random.Range(0.8f, 1.2f) * sizeK * wpp,
+                        Angle = turn + i * 6.2832f / count + UnityEngine.Random.Range(-0.2f, 0.2f),
+                        Delay = UnityEngine.Random.Range(0f, 0.04f),
+                        Dist = R * UnityEngine.Random.Range(0.8f, 1.15f),
+                        Len = len * UnityEngine.Random.Range(0.8f, 1.2f),
                     });
                 }
-                Plugin.Dbg($"Ready particles spawned: {count}, center {center}, size {Plugin.ReadyParticleSize.Value * sizeK:F1}px, radius {Plugin.ReadyParticleRadius.Value:F1}");
+                _fxRingR = R * 0.75f;
+                _fxFlash = len * 0.5f;
+                _fxAge = 0f;
+                _fxActive = true;
+                Plugin.Dbg($"Ready effect: center {center}, streak {Plugin.ReadyParticleSize.Value * sizeK:F0}px, radius {R:F1}");
             }
             UpdateParticles(dt, center);
+            UpdateReadyFx(dt, center);
+        }
+
+        private void UpdateReadyFx(float dt, Vector3 c)
+        {
+            if (!_fxActive)
+            {
+                _fxR.enabled = false;
+                return;
+            }
+            _fxAge += dt;
+            if (_fxAge >= FxTotal)
+            {
+                _fxActive = false;
+                _fxR.enabled = false;
+                return;
+            }
+            _v.Clear(); _uv.Clear(); _c.Clear(); _t.Clear();
+
+            // Штрихи: разгоняются к центру, вытянуты по направлению движения.
+            foreach (var st in _streaks)
+            {
+                float k = (_fxAge - st.Delay) / StreakTime;
+                if (k < 0f || k >= 1f) continue;
+                var dir = new Vector3(Mathf.Cos(st.Angle), Mathf.Sin(st.Angle), 0f);
+                Vector3 pos = c + dir * (st.Dist * (1f - k * k));
+                float a = Mathf.Clamp01(k / 0.2f) * (1f - Mathf.SmoothStep(0f, 1f, (k - 0.8f) / 0.2f));
+                AddRotQuad(pos, -dir, st.Len * (1f - 0.5f * k), 0.5f, 1f, a); // толстый конец впереди
+            }
+
+            // Вспышка в точке схождения.
+            float kf = (_fxAge - FlashStart) / FlashTime;
+            if (kf >= 0f && kf < 1f)
+                AddRotQuad(c, Vector3.right, _fxFlash * (1.2f + 1.2f * kf), 0f, 0.5f, (1f - kf) * 0.9f);
+
+            // Кольцо: расходится от Hornet и тает.
+            float kr = (_fxAge - RingStart) / RingTime;
+            if (kr >= 0f && kr < 1f)
+            {
+                float e = 1f - (1f - kr) * (1f - kr);
+                float r = Mathf.Lerp(_fxRingR * 0.45f, _fxRingR, e);
+                float a = Mathf.Pow(1f - kr, 1.5f) * 0.7f;
+                AddRotQuad(c, Vector3.right, 2f * r / 0.85f, 0f, 0.5f, a);  // кольцо в текстуре на 0.85 радиуса
+            }
+
+            _fxGo.transform.position = Vector3.zero;
+            _fxGo.transform.rotation = Quaternion.identity;
+            _fxGo.transform.localScale = Vector3.one;
+            Apply(_fxMesh);
+            _fxR.enabled = _v.Count > 0;
+        }
+
+        // Квадрат со стороной size, повёрнутый по dir, с текстурой из полосы атласа [u0, u1].
+        private void AddRotQuad(Vector3 c, Vector3 dir, float size, float u0, float u1, float a)
+        {
+            var px = new Vector3(-dir.y, dir.x, 0f);
+            float h = size / 2f;
+            int i = _v.Count;
+            var col = new Color(1f, 1f, 1f, a);
+            _v.Add(c - dir * h - px * h); _uv.Add(new Vector2(u0, 0f)); _c.Add(col);
+            _v.Add(c - dir * h + px * h); _uv.Add(new Vector2(u0, 1f)); _c.Add(col);
+            _v.Add(c + dir * h + px * h); _uv.Add(new Vector2(u1, 1f)); _c.Add(col);
+            _v.Add(c + dir * h - px * h); _uv.Add(new Vector2(u1, 0f)); _c.Add(col);
+            _t.Add(i); _t.Add(i + 1); _t.Add(i + 2);
+            _t.Add(i); _t.Add(i + 2); _t.Add(i + 3);
         }
 
         private void UpdateParticles(float dt, Vector3 center)
         {
-            if (_particles.Count == 0 && _gather.Count == 0)
+            if (_particles.Count == 0)
             {
                 _partR.enabled = false;
                 return;
             }
             _v.Clear(); _uv.Clear(); _c.Clear(); _t.Clear();
-            for (int i = _gather.Count - 1; i >= 0; i--)
-            {
-                var g = _gather[i];
-                g.Age += dt;
-                if (g.Age >= g.Life) { _gather.RemoveAt(i); continue; }
-                _gather[i] = g;
-
-                float k = g.Age / g.Life;
-                Vector3 pos = center + g.Offset * (1f - k * k);              // разгоняются к центру
-                float a = Mathf.Clamp01(k / 0.1f) * (1f - Mathf.SmoothStep(0f, 1f, (k - 0.75f) / 0.25f));
-                float h = g.Size * (1f - 0.4f * k) / 2f;
-                AddQuad(pos.x - h, pos.x + h, pos.y - h, pos.y + h, 0f, 1f, a, a, pos.z);
-            }
             for (int i = _particles.Count - 1; i >= 0; i--)
             {
                 var p = _particles[i];
@@ -837,7 +919,7 @@ namespace SilksongNoDashAttackDamage
             _parts.transform.rotation = Quaternion.identity;
             _parts.transform.localScale = Vector3.one;
             Apply(_partMesh);
-            _partR.enabled = _particles.Count > 0 || _gather.Count > 0;
+            _partR.enabled = _particles.Count > 0;
         }
 
         // Картинка, тающая симметрично к центру, с мягким краем шириной feather (доля холста).
@@ -883,6 +965,42 @@ namespace SilksongNoDashAttackDamage
         private static float SafeInv(float x) => Mathf.Abs(x) < 1e-5f ? 1f : 1f / x;
 
         // Мягкая круглая точка для частиц, создаётся кодом.
+        // Атлас 256x128: слева мягкое кольцо (радиус 0.85) с лёгкой заливкой, справа веретено штриха.
+        private static Texture2D MakeFxTexture()
+        {
+            const int w = 256, n = 128;
+            var tex = new Texture2D(w, n, TextureFormat.RGBA32, false);
+            var px = new Color32[w * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    bool ring = x < n;
+                    float dx = ((ring ? x : x - n) + 0.5f) / n * 2f - 1f;
+                    float dy = (y + 0.5f) / n * 2f - 1f;
+                    float a;
+                    if (ring)
+                    {
+                        float r = Mathf.Sqrt(dx * dx + dy * dy);
+                        float edge = Mathf.Exp(-Mathf.Pow((r - 0.85f) / 0.06f, 2f));
+                        float fill = r < 0.85f ? 0.12f * Mathf.SmoothStep(0f, 1f, r / 0.85f) : 0f;
+                        a = Mathf.Clamp01(edge + fill);
+                    }
+                    else
+                    {
+                        // Веретено вдоль X: толще к внутреннему (правому) концу, острые края.
+                        float t = (dx + 1f) / 2f;                         // 0..1 вдоль
+                        float half = 0.28f * Mathf.Pow(Mathf.Sin(Mathf.PI * t), 0.8f) * (0.6f + 0.4f * t);
+                        float d = Mathf.Abs(dy);
+                        a = half <= 0f ? 0f : Mathf.Clamp01(1f - Mathf.SmoothStep(half * 0.5f, half, d));
+                    }
+                    px[y * w + x] = new Color32(255, 255, 255, (byte)(a * 255));
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            tex.wrapMode = TextureWrapMode.Clamp;
+            return tex;
+        }
+
         private static Texture2D MakeDotTexture()
         {
             const int n = 32;
@@ -967,7 +1085,7 @@ namespace SilksongNoDashAttackDamage
     {
         public const string Guid = "local.silksong.nodashattackdamage";
         public const string Name = "No Damage After Sprint Attack";
-        public const string Version = "2.1.3";
+        public const string Version = "2.2.0";
     }
 
     /// <summary>
