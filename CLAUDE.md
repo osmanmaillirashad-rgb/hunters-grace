@@ -4,7 +4,7 @@
 
 ## Что это
 
-BepInEx-мод «Hunter's Grace» (раньше «No Damage After Sprint Attack») для Hollow Knight: Silksong. Внутренние имена остались старыми, чтобы не терялся конфиг игроков: GUID `local.silksong.nodashattackdamage`, сборка и папка `SilksongNoDashAttackDamage`. Неуязвимость (i-frames) за два приёма:
+BepInEx-мод «Hunter's Grace» (раньше «No Damage After Sprint Attack») для Hollow Knight: Silksong. GUID `silksong.huntersgrace`, сборка, пространство имён и папка мода `HuntersGrace`, конфиг `BepInEx\config\silksong.huntersgrace.cfg`. До 2.6.0 внутренние имена были `local.silksong.nodashattackdamage` и `SilksongNoDashAttackDamage`. Неуязвимость (i-frames) за два приёма:
 - атака гвоздём со спринта, попавшая по врагу (блок врага тоже считается): 1,5 с;
 - бросок иглы (гарпун, автомат `Harpoon Dash`), попавший по врагу: 0,8 с.
 
@@ -67,7 +67,7 @@ BepInEx-мод «Hunter's Grace» (раньше «No Damage After Sprint Attack�
 - 0 масок, но Hornet жива. Причина: захват врага бьёт двумя путями, особым уроном и обычным `TakeDamage`. Особый снимал маску, а `TakeDamage` со смертью блокировался. Исправлено блокировкой особого урона.
 - Захват запускался, хотя урон блокировался: глушим триггеры врагов (`GrabGuard`).
 - Отскок иглы от окружения давал окно: теперь нужен `HealthManager.Hit`.
-- Конфиг BepInEx сохраняет старые значения: при смене значений по умолчанию автору нужно удалить `BepInEx\config\local.silksong.nodashattackdamage.cfg`.
+- Конфиг BepInEx сохраняет старые значения: при смене значений по умолчанию автору нужно удалить `BepInEx\config\silksong.huntersgrace.cfg`.
 - Версия в `BepInPlugin` должна быть числовой (`2.0.1`). С `1.4.0-test` BepInEx мод не загружает.
 - Частицы рисовались белыми квадратами: `Mathf.SmoothStep(from, to, t)` в Unity интерполирует между `from` и `to`, это не ступенька 0..1 как в шейдерах. Для ступеньки своя функция `Step01`. Превью на Python такую ошибку не ловит: формулы в превью и в C# должны совпадать.
 - Модуль звука Unity 6 (`UnityEngine.AudioModule`) не подключается к net472, `AudioClip` и `AudioSource` вызываются через reflection.

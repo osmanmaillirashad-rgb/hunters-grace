@@ -4,7 +4,7 @@
 
 ## Следующая версия (готовится)
 
-**Мод переименован в «Hunter's Grace»** (раньше «No Damage After Sprint Attack»): он давно защищает не только после атаки со спринта. Папка мода и файл настроек остались прежними.
+**Мод переименован в «Hunter's Grace»** (раньше «No Damage After Sprint Attack»): он давно защищает не только после атаки со спринта.
 
 Эта версия меняет баланс: неуязвимость стала наградой за смелую атаку, а не постоянной защитой. Ещё появились эффект и звук, которые показывают, что неуязвимость снова доступна.
 
@@ -19,7 +19,7 @@
 - **Звук готовности.** Вместе с эффектом звучит тихий шёлковый «вдох». Громкость настраивается, 0 выключает звук. Можно поставить свой звук: WAV-файл в папке мода.
 - **Мигание в конце окна** занимает последние 30 % окна у обоих приёмов. Раньше это были последние 0,4 секунды, и короткое окно броска иглы мигало больше половины времени.
 
-**Если обновляетесь со старой версии,** удалите файл `BepInEx\config\local.silksong.nodashattackdamage.cfg`. Иначе в нём останутся старые значения, а часть новых настроек не появится.
+**Если обновляетесь с 2.0.1,** удалите старую папку `BepInEx\plugins\SilksongNoDashAttackDamage` и старый файл настроек `BepInEx\config\local.silksong.nodashattackdamage.cfg`. Вместе с названием сменились папка мода (`HuntersGrace`) и файл настроек (`silksong.huntersgrace.cfg`), так что настройки придётся выставить заново, если вы их меняли.
 
 ## 2.0.1
 
@@ -38,7 +38,7 @@
 
 ### Next version (in progress)
 
-**The mod is renamed to Hunter's Grace** (formerly No Damage After Sprint Attack), since it no longer covers only the sprint attack. The mod folder and the config file keep their old names.
+**The mod is renamed to Hunter's Grace** (formerly No Damage After Sprint Attack), since it no longer covers only the sprint attack.
 
 This version changes the balance: invulnerability is a reward for a bold strike, not constant protection. A visual and sound cue now shows when it is available again.
 
@@ -53,7 +53,7 @@ This version changes the balance: invulnerability is a reward for a bold strike,
 - **Ready sound.** A quiet silk "inhale" plays with the effect. The volume is adjustable, 0 turns it off. You can use your own WAV file from the mod folder.
 - **The icon blinks for the last 30 % of the window** for both moves. It used to be the last 0.4 s, which was more than half of the short needle throw window.
 
-**Updating from an older version:** delete `BepInEx\config\local.silksong.nodashattackdamage.cfg`, otherwise it keeps old values and some new settings will not appear.
+**Updating from 2.0.1:** delete the old `BepInEx\plugins\SilksongNoDashAttackDamage` folder and the old `BepInEx\config\local.silksong.nodashattackdamage.cfg`. The mod folder (`HuntersGrace`) and the config file (`silksong.huntersgrace.cfg`) were renamed along with the mod, so re-apply any settings you had changed.
 
 ### 2.0.1
 

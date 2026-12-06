@@ -2,8 +2,8 @@
 
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
-    <AssemblyName>SilksongNoDashAttackDamage</AssemblyName>
-    <RootNamespace>SilksongNoDashAttackDamage</RootNamespace>
+    <AssemblyName>HuntersGrace</AssemblyName>
+    <RootNamespace>HuntersGrace</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>

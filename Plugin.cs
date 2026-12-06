@@ -9,12 +9,10 @@ using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine;
 
-namespace SilksongNoDashAttackDamage
+namespace HuntersGrace
 {
     /// <summary>
-    /// Hunter's Grace (раньше No Damage After Sprint Attack): короткая неуязвимость за атаку со спринта
-    /// и бросок иглы, попавшие по врагу. Внутренние имена (GUID, сборка, пространство имён, папка мода)
-    /// остались прежними, чтобы старый конфиг продолжал подхватываться.
+    /// Hunter's Grace: короткая неуязвимость за атаку со спринта и бросок иглы, попавшие по врагу.
     /// </summary>
     [BepInPlugin(PluginInfo.Guid, PluginInfo.Name, PluginInfo.Version)]
     public class Plugin : BaseUnityPlugin
@@ -633,7 +631,7 @@ namespace SilksongNoDashAttackDamage
             int layer = hero.gameObject.layer;
             if (_root == null)
             {
-                _root = new GameObject("SprintIFrameIndicator");
+                _root = new GameObject("HuntersGraceIndicator");
                 _root.layer = layer;
                 _glowR = MakeRenderer(_root, "Glow", _glow, Order, out _glowMesh);
                 _iconR = MakeRenderer(_root, "Icon", _icon, Order + 1, out _iconMesh);
@@ -642,14 +640,14 @@ namespace SilksongNoDashAttackDamage
             }
             if (_parts == null)
             {
-                _parts = new GameObject("SprintIFrameParticles");
+                _parts = new GameObject("HuntersGraceParticles");
                 _parts.layer = layer;
                 UnityEngine.Object.DontDestroyOnLoad(_parts);
                 _partR = MakeRenderer(_parts, null, _dot, Order - 1, out _partMesh);
             }
             if (_fxGo == null)
             {
-                _fxGo = new GameObject("SprintIFrameReadyFx");
+                _fxGo = new GameObject("HuntersGraceReadyFx");
                 _fxGo.layer = layer;
                 UnityEngine.Object.DontDestroyOnLoad(_fxGo);
                 _fxR = MakeRenderer(_fxGo, null, _fxTex, Order - 1, out _fxMesh);
@@ -1116,9 +1114,9 @@ namespace SilksongNoDashAttackDamage
 
     internal static class PluginInfo
     {
-        public const string Guid = "local.silksong.nodashattackdamage";
+        public const string Guid = "silksong.huntersgrace";
         public const string Name = "Hunter's Grace";
-        public const string Version = "2.5.0";
+        public const string Version = "2.6.0";
     }
 
     /// <summary>
@@ -1469,11 +1467,11 @@ namespace SilksongNoDashAttackDamage
                     _clipKey = key;
                     _clip = null;
                     if (key.Length > 0) _clip = LoadWav(Path.Combine(dir, key));
-                    if (_clip == null) _clip = MakeClip("SprintIFrameInhale", Synthesize(44100), 1, 44100);
+                    if (_clip == null) _clip = MakeClip("HuntersGraceInhale", Synthesize(44100), 1, 44100);
                 }
                 if (_src == null)
                 {
-                    var go = new GameObject("SprintIFrameAudio");
+                    var go = new GameObject("HuntersGraceAudio");
                     UnityEngine.Object.DontDestroyOnLoad(go);
                     _src = go.AddComponent(_srcT);
                     Set(_src, "playOnAwake", false);
@@ -1637,7 +1635,7 @@ namespace SilksongNoDashAttackDamage
                         var data = new float[size / 2];
                         for (int i = 0; i < data.Length; i++) data[i] = BitConverter.ToInt16(b, body + i * 2) / 32768f;
                         Plugin.Log.LogInfo($"End sound loaded: {Path.GetFileName(path)} ({channels} ch, {rate} Hz)");
-                        return MakeClip("SprintIFrameEndCustom", data, channels, rate);
+                        return MakeClip("HuntersGraceEndCustom", data, channels, rate);
                     }
                     pos = body + size + (size & 1);
                 }

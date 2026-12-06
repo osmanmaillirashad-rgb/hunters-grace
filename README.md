@@ -2,7 +2,7 @@
 
 *Short invulnerability after bold nail and needle strikes.*
 
-Раньше мод назывался «No Damage After Sprint Attack». Папка мода и файл настроек остались прежними, поэтому обновление сохраняет ваши настройки.
+Раньше мод назывался «No Damage After Sprint Attack». Если у вас стоит старая версия, удалите папку `BepInEx\plugins\HuntersGrace`.
 
 Версия 2.0.1 · BepInEx 5 · [English below](#english)
 
@@ -21,8 +21,8 @@
 ## Установка
 
 1. Установите [BepInEx 5](https://github.com/BepInEx/BepInEx/releases) (x64) в папку игры и один раз запустите игру.
-2. Распакуйте архив в папку игры. Должна получиться папка `BepInEx\plugins\SilksongNoDashAttackDamage\` с тремя файлами:
-   - `SilksongNoDashAttackDamage.dll`
+2. Распакуйте архив в папку игры. Должна получиться папка `BepInEx\plugins\HuntersGrace\` с тремя файлами:
+   - `HuntersGrace.dll`
    - `indicator_frame.png`
    - `indicator_glow.png`
 3. Запустите игру.
@@ -31,7 +31,7 @@
 
 ## Настройка
 
-После первого запуска появится файл `BepInEx\config\local.silksong.nodashattackdamage.cfg`. Изменения применяются после перезапуска игры. Чтобы вернуть настройки по умолчанию, удалите файл.
+После первого запуска появится файл `BepInEx\config\silksong.huntersgrace.cfg`. Изменения применяются после перезапуска игры. Чтобы вернуть настройки по умолчанию, удалите файл.
 
 | Раздел | Параметр | По умолчанию | Что делает |
 |---|---|---|---|
@@ -79,9 +79,9 @@ A glowing icon above Hornet shows the remaining time. It is a world object, so f
 
 **Install:**
 1. Install BepInEx 5 (x64) into the game folder.
-2. Extract the archive into the game folder so that `BepInEx\plugins\SilksongNoDashAttackDamage\` contains the `.dll` and both `.png` files.
+2. Extract the archive into the game folder so that `BepInEx\plugins\HuntersGrace\` contains the `.dll` and both `.png` files.
 
-**Config:** after the first launch, settings are in `BepInEx\config\local.silksong.nodashattackdamage.cfg` (see the table above).
+**Config:** after the first launch, settings are in `BepInEx\config\silksong.huntersgrace.cfg` (see the table above).
 
 **Bug reports:** set `VerboseLog = true` and attach `BepInEx\LogOutput.log`.
 
