@@ -102,6 +102,15 @@ namespace SilksongNoDashAttackDamage
             OpenWindow();
         }
 
+        // Досрочно закрывает активное окно (например, Hornet начала лечиться).
+        internal static void InterruptWindow(string reason)
+        {
+            float now = Time.time;
+            if (now > InvulnerableUntil) return;
+            InvulnerableUntil = now - 0.0001f;
+            Plugin.Dbg($"Invulnerable window interrupted by {reason}");
+        }
+
         internal static void OpenWindow()
         {
             OpenWindowFor(InvulnerabilitySeconds.Value, "sprint attack");
@@ -1851,8 +1860,9 @@ namespace SilksongNoDashAttackDamage
         private const string FsmName = "Harpoon Dash";
         private static Type _pmType;
         private static PropertyInfo _pmFsmName, _pmFsm, _stateName;
-        private static object _fsm;
+        private static object _fsm, _bindFsm;
         private static HeroController _fsmHero;
+        private const string BindFsmName = "Bind";
 
         // Отскок бывает и от элементов окружения, поэтому окно открывается,
         // только если за этот бросок игла или Hornet действительно попали по врагу (HealthManager.Hit).
@@ -1901,15 +1911,15 @@ namespace SilksongNoDashAttackDamage
             if (ReferenceEquals(hero, _fsmHero) && _fsm != null) return _fsm;
             _fsmHero = hero;
             _fsm = null;
+            _bindFsm = null;
             foreach (var c in hero.GetComponents(_pmType))
             {
-                if ((_pmFsmName.GetValue(c, null) as string) == FsmName)
-                {
-                    _fsm = _pmFsm.GetValue(c, null);
-                    break;
-                }
+                string n = _pmFsmName.GetValue(c, null) as string;
+                if (n == FsmName) _fsm = _pmFsm.GetValue(c, null);
+                else if (n == BindFsmName) _bindFsm = _pmFsm.GetValue(c, null);
             }
             if (_fsm == null) Plugin.Log.LogWarning("NeedleThrow: FSM '" + FsmName + "' not found on hero");
+            if (_bindFsm == null) Plugin.Log.LogWarning("Bind FSM '" + BindFsmName + "' not found on hero");
             return _fsm;
         }
 
@@ -1917,9 +1927,18 @@ namespace SilksongNoDashAttackDamage
         {
             try
             {
-                if (!Plugin.NeedleThrowInvulnerable.Value || state == null) return;
+                if (state == null) return;
                 var fsm = HeroFsm();
-                if (fsm == null || !ReferenceEquals(__instance, fsm)) return;
+
+                // Лечение (Bind) прерывает окно: значок гаснет, кулдаун идёт с этого момента.
+                if (_bindFsm != null && ReferenceEquals(__instance, _bindFsm))
+                {
+                    if ((_stateName.GetValue(state, null) as string) == "Do Bind")
+                        Plugin.InterruptWindow("bind");
+                    return;
+                }
+
+                if (!Plugin.NeedleThrowInvulnerable.Value || !ReferenceEquals(__instance, fsm)) return;
 
                 string name = _stateName.GetValue(state, null) as string;
                 if (name == "Antic")
