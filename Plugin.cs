@@ -41,6 +41,8 @@ namespace SilksongNoDashAttackDamage
         internal static ConfigEntry<float> IconOffsetY;
         internal static ConfigEntry<float> IconOpacity;
         internal static ConfigEntry<float> BlinkFraction;
+        internal static ConfigEntry<float> ReadyParticleSize;
+        internal static ConfigEntry<float> ReadyParticleRadius;
         internal static HeroController Hero;
         internal static ConfigEntry<float> Cooldown;
         internal static ConfigEntry<bool> RequireEnemyHit;
@@ -190,6 +192,10 @@ namespace SilksongNoDashAttackDamage
                 "Непрозрачность значка от 0 до 1.");
             BlinkFraction = Config.Bind("Indicator", "BlinkFraction", 0.3f,
                 "Какую долю окна в конце значок мерцает (0.3 = последние 30 %). Одинаково для обоих приёмов.");
+            ReadyParticleSize = Config.Bind("Indicator", "ReadyParticleSize", 14f,
+                "Размер частиц готовности (слетаются к Hornet после кулдауна), в пикселях при высоте экрана 1080.");
+            ReadyParticleRadius = Config.Bind("Indicator", "ReadyParticleRadius", 3.0f,
+                "С какого расстояния от центра Hornet слетаются частицы готовности (в игровых единицах).");
             SortingMode = Config.Bind("Indicator", "SortingMode", "Natural",
                 "Как значок сортируется с объектами мира. " +
                 "Natural: как объект игры, по глубине чуть ближе Hornet (передний план закрывает значок, как и её). " +
@@ -714,15 +720,15 @@ namespace SilksongNoDashAttackDamage
                 for (int i = 0; i < count; i++)
                 {
                     float ang = turn + i * 6.2832f / count + UnityEngine.Random.Range(-0.25f, 0.25f);
-                    float rad = UnityEngine.Random.Range(1.4f, 2.0f);
+                    float rad = Plugin.ReadyParticleRadius.Value * UnityEngine.Random.Range(0.85f, 1.15f);
                     _gather.Add(new GatherParticle
                     {
                         Offset = new Vector3(Mathf.Cos(ang) * rad, Mathf.Sin(ang) * rad, 0f),
                         Life = UnityEngine.Random.Range(0.3f, 0.4f),
-                        Size = UnityEngine.Random.Range(6f, 9f) * sizeK * wpp,
+                        Size = Plugin.ReadyParticleSize.Value * UnityEngine.Random.Range(0.8f, 1.2f) * sizeK * wpp,
                     });
                 }
-                Plugin.Dbg($"Ready particles spawned: {count}, center {center}, size {6f * sizeK:F1}-{9f * sizeK:F1}px");
+                Plugin.Dbg($"Ready particles spawned: {count}, center {center}, size {Plugin.ReadyParticleSize.Value * sizeK:F1}px, radius {Plugin.ReadyParticleRadius.Value:F1}");
             }
             UpdateParticles(dt, center);
         }
@@ -895,7 +901,7 @@ namespace SilksongNoDashAttackDamage
     {
         public const string Guid = "local.silksong.nodashattackdamage";
         public const string Name = "No Damage After Sprint Attack";
-        public const string Version = "2.1.1";
+        public const string Version = "2.1.2";
     }
 
     /// <summary>
