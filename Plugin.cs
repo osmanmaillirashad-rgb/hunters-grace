@@ -62,6 +62,7 @@ namespace SilksongNoDashAttackDamage
         internal static ConfigEntry<bool> HotReload;
         internal static ConfigEntry<float> EndSoundVolume;
         internal static ConfigEntry<string> EndSoundFile;
+        internal static ConfigEntry<bool> TestSoundOnReload;
 
         internal static void Dbg(string message)
         {
@@ -240,6 +241,8 @@ namespace SilksongNoDashAttackDamage
                 "Звук идёт через громкость звуков игры.");
             EndSoundFile = Config.Bind("Sound", "EndSoundFile", "",
                 "Свой звук конца окна: WAV (16 бит PCM) в папке мода, например end.wav. Пусто = встроенный «вдох».");
+            TestSoundOnReload = Config.Bind("Debug", "TestSoundOnReload", false,
+                "ТЕСТ: проигрывать звук конца окна каждый раз, когда конфиг перечитан (сохраните файл в игре, чтобы послушать).");
             HotReload = Config.Bind("Debug", "HotReload", true,
                 "Перечитывать конфиг прямо в игре, как только файл сохранён. Без перезапуска не меняются: " +
                 "BlockGrabs, LogHeroFsm, LogHeroMethodCalls, IconFrameFile, IconGlowFile.");
@@ -431,6 +434,8 @@ namespace SilksongNoDashAttackDamage
                 Config.SaveOnConfigSet = false; // иначе перечитывание перезапишет файл и снова вызовет перезагрузку
                 Config.Reload();
                 Logger.LogInfo("Config reloaded");
+                if (TestSoundOnReload.Value)
+                    EndSound.Play(Mathf.Max(EndSoundVolume.Value, 0.01f), Path.GetDirectoryName(Info.Location), EndSoundFile.Value);
             }
             catch (Exception e)
             {
@@ -665,7 +670,7 @@ namespace SilksongNoDashAttackDamage
             mesh.MarkDynamic();
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = new Material(_shader) { mainTexture = tex };
+            r.sharedMaterial = new Material(_shader) { mainTexture = tex, hideFlags = HideFlags.HideAndDontSave };
             r.sortingLayerID = _sortLayer;
             r.sortingOrder = order;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -1015,6 +1020,7 @@ namespace SilksongNoDashAttackDamage
             tex.SetPixels32(px);
             tex.Apply();
             tex.wrapMode = TextureWrapMode.Clamp;
+            tex.hideFlags = HideFlags.HideAndDontSave; // иначе выгрузка ресурсов при смене локации убьёт текстуру
             return tex;
         }
 
@@ -1034,6 +1040,7 @@ namespace SilksongNoDashAttackDamage
             tex.SetPixels32(px);
             tex.Apply();
             tex.wrapMode = TextureWrapMode.Clamp;
+            tex.hideFlags = HideFlags.HideAndDontSave; // иначе выгрузка ресурсов при смене локации убьёт текстуру
             return tex;
         }
     }
@@ -1102,7 +1109,7 @@ namespace SilksongNoDashAttackDamage
     {
         public const string Guid = "local.silksong.nodashattackdamage";
         public const string Name = "No Damage After Sprint Attack";
-        public const string Version = "2.3.1";
+        public const string Version = "2.3.2";
     }
 
     /// <summary>
@@ -1439,6 +1446,7 @@ namespace SilksongNoDashAttackDamage
         private static object _clip;
         private static string _clipKey;
         private static bool _mixerSet;
+        private static bool _loggedOnce;
 
         public static void Play(float volume, string dir, string file)
         {
@@ -1466,12 +1474,17 @@ namespace SilksongNoDashAttackDamage
                 if (!_mixerSet) _mixerSet = CopyMixerFromHero();
                 float v = Mathf.Clamp01(volume);
                 _srcT.GetMethod("PlayOneShot", new[] { _clipT, typeof(float) }).Invoke(_src, new[] { _clip, (object)v });
-                Plugin.Dbg($"End sound played (volume {v:F2}{(_mixerSet ? "" : ", no game mixer")})");
+                if (!_loggedOnce)
+                {
+                    _loggedOnce = true;
+                    Plugin.Log.LogInfo($"End sound works (volume {v:F2}{(_mixerSet ? ", game mixer" : ", no game mixer")})");
+                }
+                Plugin.Dbg($"End sound played (volume {v:F2})");
             }
             catch (Exception e)
             {
                 _failed = true;
-                Plugin.Log.LogWarning($"End sound disabled: {e.Message}");
+                Plugin.Log.LogWarning($"End sound disabled: {(e.InnerException ?? e).GetType().Name}: {(e.InnerException ?? e).Message}");
             }
         }
 
@@ -1515,6 +1528,7 @@ namespace SilksongNoDashAttackDamage
             var create = _clipT.GetMethod("Create", BindingFlags.Public | BindingFlags.Static, null,
                 new[] { typeof(string), typeof(int), typeof(int), typeof(int), typeof(bool) }, null);
             object clip = create.Invoke(null, new object[] { name, data.Length / channels, channels, rate, false });
+            ((UnityEngine.Object)clip).hideFlags = HideFlags.HideAndDontSave;
             _clipT.GetMethod("SetData", new[] { typeof(float[]), typeof(int) }).Invoke(clip, new object[] { data, 0 });
             return clip;
         }
