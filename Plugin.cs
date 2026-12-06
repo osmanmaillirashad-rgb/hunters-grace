@@ -52,6 +52,7 @@ namespace SilksongNoDashAttackDamage
         internal static ConfigEntry<bool> GuardHealth;
         internal static ConfigEntry<float> AttackGrace;
         internal static ConfigEntry<bool> BlockGrabs;
+        internal static ConfigEntry<string> ProtectedDamageTypes;
         internal static ConfigEntry<bool> NeedleThrowInvulnerable;
         internal static ConfigEntry<float> NeedleThrowSeconds;
         internal static ConfigEntry<bool> NeedleThrowRequireHit;
@@ -217,6 +218,9 @@ namespace SilksongNoDashAttackDamage
             NeedleThrowRequireHit = Config.Bind("Needle Throw", "RequireEnemyHit", true,
                 "true: окно открывается, когда Hornet долетела до врага и отскочила от него. " +
                 "false: окно открывается сразу при броске, даже мимо.");
+            ProtectedDamageTypes = Config.Bind("General", "ProtectedDamageTypes", "ENEMY, EXPLOSION, NON_HAZARD",
+                "От каких типов урона защищает неуязвимость (через запятую). Остальные, например шипы (SPIKES), " +
+                "кислота (ACID), лава (LAVA), ранят как обычно. Тип каждого удара пишется в лог при VerboseLog = true.");
             BlockGrabs = Config.Bind("General", "BlockGrabs", true,
                 "Во время неуязвимости враги не реагируют на касание Hornet своими триггерами " +
                 "(захваты и подобные атаки не срабатывают, а не только не ранят).");
@@ -1320,6 +1324,18 @@ namespace SilksongNoDashAttackDamage
         {
             __state = HealthGuard.ReadHealth() ?? int.MinValue;
 
+            // Ловушки и опасности уровня (шипы, кислота, лава...) ранят как обычно, даже в окне.
+            string hazard = __args != null && __args.Length > 3 && __args[3] != null ? __args[3].ToString() : null;
+            if (hazard != null && !HealthGuard.IsProtectedType(hazard))
+            {
+                if (HealthGuard.Invulnerable || HealthGuard.InGrace(null))
+                {
+                    HealthGuard.AllowPassThrough();
+                    Plugin.Dbg($"Level hazard damage passes through the window ({HealthGuard.ArgsText(__args)})");
+                }
+                return true;
+            }
+
             // false = оригинальный метод не выполняется, урона нет.
             bool allow = !HealthGuard.Invulnerable;
             var source = __args != null && __args.Length > 0 ? __args[0] as GameObject : null;
@@ -1393,6 +1409,33 @@ namespace SilksongNoDashAttackDamage
         private static MethodInfo _addHealth;
 
         internal static bool Invulnerable => Time.time <= Plugin.InvulnerableUntil;
+
+        // Урон, который мод намеренно пропускает в окне (ловушки, холод): TakeHealth не блокируется,
+        // а потеря здоровья не возвращается.
+        private static float _passUntil = -999f;
+        internal static void AllowPassThrough()
+        {
+            _passUntil = Time.time + 0.1f;
+        }
+        private static bool PassingThrough => Time.time <= _passUntil;
+
+        private static string _protectedRaw;
+        private static HashSet<string> _protected;
+        internal static bool IsProtectedType(string hazardType)
+        {
+            string raw = Plugin.ProtectedDamageTypes.Value ?? "";
+            if (_protected == null || raw != _protectedRaw)
+            {
+                _protectedRaw = raw;
+                _protected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var part in raw.Split(','))
+                {
+                    var t = part.Trim();
+                    if (t.Length > 0) _protected.Add(t);
+                }
+            }
+            return _protected.Contains(hazardType);
+        }
 
         private static void Init()
         {
@@ -1494,6 +1537,12 @@ namespace SilksongNoDashAttackDamage
                 return;
             }
 
+            if (PassingThrough)
+            {
+                _baseline = h.Value; // урон от ловушки прошёл намеренно
+                return;
+            }
+
             int lost = _baseline - h.Value;
             Plugin.Log.LogWarning($"Health dropped {_baseline} -> {h.Value} during invulnerability, bypassing TakeDamage");
             if (Plugin.GuardHealth.Value && _addHealth != null)
@@ -1566,6 +1615,15 @@ namespace SilksongNoDashAttackDamage
         private static bool SpecialDamagePrefix(MethodBase __originalMethod, object[] __args)
         {
             if (!Plugin.GuardHealth.Value) return true;
+
+            // Холод (isFrostDamage) — урон от окружения, его пропускаем.
+            if (__originalMethod.Name == "DoSpecialDamage" && __args != null && __args.Length > 6 &&
+                __args[6] is bool frost && frost)
+            {
+                if (Invulnerable) AllowPassThrough();
+                return true;
+            }
+
             if (!Invulnerable)
             {
                 if (!InGrace(null)) return true;
@@ -1582,7 +1640,7 @@ namespace SilksongNoDashAttackDamage
 
         private static bool TakeHealthPrefix(MethodBase __originalMethod, object[] __args)
         {
-            if (!Invulnerable) return true;
+            if (!Invulnerable || PassingThrough) return true;
             if (Plugin.VerboseLog.Value && Time.time - _lastLogTime > 0.5f)
             {
                 _lastLogTime = Time.time;
