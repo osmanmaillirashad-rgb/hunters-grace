@@ -40,6 +40,7 @@ namespace SilksongNoDashAttackDamage
         internal static ConfigEntry<float> IconWidth;
         internal static ConfigEntry<float> IconOffsetY;
         internal static ConfigEntry<float> IconOpacity;
+        internal static ConfigEntry<float> BlinkFraction;
         internal static HeroController Hero;
         internal static ConfigEntry<float> Cooldown;
         internal static ConfigEntry<bool> RequireEnemyHit;
@@ -187,6 +188,8 @@ namespace SilksongNoDashAttackDamage
                 "Насколько выше центра Hornet висит значок (в игровых единицах).");
             IconOpacity = Config.Bind("Indicator", "IconOpacity", 0.9f,
                 "Непрозрачность значка от 0 до 1.");
+            BlinkFraction = Config.Bind("Indicator", "BlinkFraction", 0.3f,
+                "Какую долю окна в конце значок мерцает (0.3 = последние 30 %). Одинаково для обоих приёмов.");
             SortingMode = Config.Bind("Indicator", "SortingMode", "Natural",
                 "Как значок сортируется с объектами мира. " +
                 "Natural: как объект игры, по глубине чуть ближе Hornet (передний план закрывает значок, как и её). " +
@@ -209,7 +212,7 @@ namespace SilksongNoDashAttackDamage
                 "её продолжение не ранит ещё столько секунд после конца окна. 0 = выключено.");
             NeedleThrowInvulnerable = Config.Bind("Needle Throw", "Enabled", true,
                 "Давать неуязвимость за бросок иглы (гарпун: Hornet бросает иглу и подтягивается к врагу).");
-            NeedleThrowSeconds = Config.Bind("Needle Throw", "InvulnerabilitySeconds", 0.8f,
+            NeedleThrowSeconds = Config.Bind("Needle Throw", "InvulnerabilitySeconds", 0.7f,
                 "Сколько секунд длится неуязвимость после броска иглы.");
             NeedleThrowRequireHit = Config.Bind("Needle Throw", "RequireEnemyHit", true,
                 "true: окно открывается, когда Hornet долетела до врага и отскочила от него. " +
@@ -410,7 +413,8 @@ namespace SilksongNoDashAttackDamage
                 frac = Mathf.Clamp01(remaining / Mathf.Max(0.01f, duration));
                 float elapsed = duration - remaining;
                 alpha = Mathf.Clamp01(IconOpacity.Value) * Mathf.Clamp01(elapsed / 0.1f);   // появление
-                if (remaining < 0.4f && Mathf.Repeat(remaining, 0.16f) < 0.08f) alpha *= 0.25f; // мигание
+                if (remaining < Mathf.Clamp01(BlinkFraction.Value) * duration &&
+                    Mathf.Repeat(remaining, 0.16f) < 0.08f) alpha *= 0.25f;                // мигание
                 alpha *= 0.92f + 0.08f * Mathf.Sin(Time.time * 6f);                        // пульсация
             }
 
@@ -890,7 +894,7 @@ namespace SilksongNoDashAttackDamage
     {
         public const string Guid = "local.silksong.nodashattackdamage";
         public const string Name = "No Damage After Sprint Attack";
-        public const string Version = "2.0.1";
+        public const string Version = "2.1.0";
     }
 
     /// <summary>
