@@ -235,11 +235,11 @@ namespace SilksongNoDashAttackDamage
             GuardHealth = Config.Bind("General", "GuardHealth", true,
                 "Страховка: если здоровье всё же упало во время неуязвимости (урон прошёл в обход TakeDamage), " +
                 "мод блокирует TakeHealth и возвращает потерянные маски.");
-            EndSoundVolume = Config.Bind("Sound", "EndSoundVolume", 0.5f,
-                "Громкость тихого «выдоха» в момент, когда неуязвимость закончилась (0 = без звука, 1 = максимум). " +
+            EndSoundVolume = Config.Bind("Sound", "EndSoundVolume", 0.25f,
+                "Громкость шёлкового «вдоха» в момент, когда неуязвимость закончилась (0 = без звука, 1 = максимум). " +
                 "Звук идёт через громкость звуков игры.");
             EndSoundFile = Config.Bind("Sound", "EndSoundFile", "",
-                "Свой звук конца окна: WAV (16 бит PCM) в папке мода, например end.wav. Пусто = встроенный «выдох».");
+                "Свой звук конца окна: WAV (16 бит PCM) в папке мода, например end.wav. Пусто = встроенный «вдох».");
             HotReload = Config.Bind("Debug", "HotReload", true,
                 "Перечитывать конфиг прямо в игре, как только файл сохранён. Без перезапуска не меняются: " +
                 "BlockGrabs, LogHeroFsm, LogHeroMethodCalls, IconFrameFile, IconGlowFile.");
@@ -409,7 +409,7 @@ namespace SilksongNoDashAttackDamage
 
         private void Update()
         {
-            // Окно закончилось (само или прервано лечением): один раз играем «выдох».
+            // Окно закончилось (само или прервано лечением): один раз играем звук.
             if (InvulnerableUntil > 0f && _endSoundFor != InvulnerableUntil && Time.time > InvulnerableUntil)
             {
                 _endSoundFor = InvulnerableUntil;
@@ -1102,7 +1102,7 @@ namespace SilksongNoDashAttackDamage
     {
         public const string Guid = "local.silksong.nodashattackdamage";
         public const string Name = "No Damage After Sprint Attack";
-        public const string Version = "2.3.0";
+        public const string Version = "2.3.1";
     }
 
     /// <summary>
@@ -1452,7 +1452,7 @@ namespace SilksongNoDashAttackDamage
                     _clipKey = key;
                     _clip = null;
                     if (key.Length > 0) _clip = LoadWav(Path.Combine(dir, key));
-                    if (_clip == null) _clip = MakeClip("SprintIFrameExhale", Synthesize(44100), 1, 44100);
+                    if (_clip == null) _clip = MakeClip("SprintIFrameInhale", Synthesize(44100), 1, 44100);
                 }
                 if (_src == null)
                 {
@@ -1519,35 +1519,71 @@ namespace SilksongNoDashAttackDamage
             return clip;
         }
 
-        // Тихий выдох: шум, отфильтрованный всё ниже по частоте, с мягкой атакой и быстрым затуханием.
+        // Шёлковый «вдох»: шум в полосе, которая поднимается от 1,8 до 5 кГц, плюс бас
+        // (низкий шум 90→180 Гц и тон 70→140 Гц). Нарастает 0,45 с и коротко обрывается.
         internal static float[] Synthesize(int rate)
         {
-            const float len = 0.42f, attack = 0.035f, decay = 0.09f;
+            const double len = 0.52, rise = 0.45, release = 0.07;
             int n = (int)(len * rate);
-            var o = new float[n];
-            uint seed = 12345;
-            float lp1 = 0f, lp2 = 0f, hpIn = 0f, hpOut = 0f, peak = 0f;
-            float hpA = 1f / (1f + 2f * Mathf.PI * 250f / rate);
+            var silk = new double[n];
+            var low = new double[n];
+            var bpSilk = new Bandpass();
+            var bpLow = new Bandpass();
+            uint s1 = 12345, s2 = 98765;
+            double rs = 0, rl = 0;
             for (int i = 0; i < n; i++)
             {
-                float t = (float)i / rate;
-                seed = seed * 1664525u + 1013904223u;
-                float noise = ((seed >> 8) / 8388608f) - 1f;
-                float cutoff = Mathf.Lerp(3200f, 700f, Mathf.Sqrt(t / len));
-                float a = 1f - Mathf.Exp(-2f * Mathf.PI * cutoff / rate);
-                lp1 += a * (noise - lp1);
-                lp2 += a * (lp1 - lp2);
-                hpOut = hpA * (hpOut + lp2 - hpIn);
-                hpIn = lp2;
-                float env = t < attack ? Mathf.Sin(0.5f * Mathf.PI * t / attack)
-                                       : Mathf.Exp(-(t - attack) / decay);
-                env *= Mathf.Clamp01((len - t) / 0.05f);
-                o[i] = hpOut * env;
-                peak = Mathf.Max(peak, Mathf.Abs(o[i]));
+                double k = Math.Min((double)i / rate, rise) / rise;
+                silk[i] = bpSilk.Step(Noise(ref s1), 1800 * Math.Pow(5000.0 / 1800.0, k), 1.6, rate);
+                low[i] = bpLow.Step(Noise(ref s2), 90 * Math.Pow(2, k), 0.9, rate);
+                rs += silk[i] * silk[i];
+                rl += low[i] * low[i];
             }
-            float k = peak > 0f ? 0.45f / peak : 0f;
-            for (int i = 0; i < n; i++) o[i] *= k;
-            return o;
+            rs = Math.Sqrt(rs / n);
+            rl = Math.Sqrt(rl / n);
+            if (rl <= 0) rl = 1;
+
+            var o = new double[n];
+            double ph = 0, sum = 0, peak = 0;
+            for (int i = 0; i < n; i++)
+            {
+                double t = (double)i / rate;
+                double k = Math.Min(t, rise) / rise;
+                ph += 2 * Math.PI * 70 * Math.Pow(2, k) / rate;
+                double bass = (low[i] / rl * 0.7 + 0.5 * Math.Sin(ph)) * rs * 0.8;
+                double env = t < rise
+                    ? Math.Pow(Math.Sin(0.5 * Math.PI * t / rise), 2.2)
+                    : Math.Pow(Math.Cos(0.5 * Math.PI * Math.Min((t - rise) / release, 1)), 2);
+                o[i] = (silk[i] + bass) * env;
+                sum += o[i] * o[i];
+                peak = Math.Max(peak, Math.Abs(o[i]));
+            }
+            double rms = Math.Sqrt(sum / n);
+            // Громкость 1 = громкость превью из чата (RMS 0,06).
+            double g = rms > 0 ? Math.Min(0.12 / rms, 0.9 / peak) * 0.5 : 0;
+            var r = new float[n];
+            for (int i = 0; i < n; i++) r[i] = (float)(o[i] * g);
+            return r;
+        }
+
+        private static double Noise(ref uint seed)
+        {
+            seed = seed * 1664525u + 1013904223u;
+            return (seed >> 8) / 8388608.0 - 1.0;
+        }
+
+        // Полосовой фильтр (RBJ) с частотой, меняющейся на ходу.
+        private class Bandpass
+        {
+            private double x1, x2, y1, y2;
+            public double Step(double x, double fc, double q, int rate)
+            {
+                double w = 2 * Math.PI * fc / rate, al = Math.Sin(w) / (2 * q), c = Math.Cos(w);
+                double a0 = 1 + al, a1 = -2 * c, a2 = 1 - al;
+                double y = (al * x - al * x2 - a1 * y1 - a2 * y2) / a0;
+                x2 = x1; x1 = x; y2 = y1; y1 = y;
+                return y;
+            }
         }
 
         private static object LoadWav(string path)
