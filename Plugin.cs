@@ -237,12 +237,12 @@ namespace SilksongNoDashAttackDamage
                 "Страховка: если здоровье всё же упало во время неуязвимости (урон прошёл в обход TakeDamage), " +
                 "мод блокирует TakeHealth и возвращает потерянные маски.");
             EndSoundVolume = Config.Bind("Sound", "EndSoundVolume", 0.25f,
-                "Громкость шёлкового «вдоха» в момент, когда неуязвимость закончилась (0 = без звука, 1 = максимум). " +
+                "Громкость шёлкового «вдоха» в момент, когда кулдаун прошёл и неуязвимость снова доступна (0 = без звука, 1 = максимум). " +
                 "Звук идёт через громкость звуков игры.");
             EndSoundFile = Config.Bind("Sound", "EndSoundFile", "",
-                "Свой звук конца окна: WAV (16 бит PCM) в папке мода, например end.wav. Пусто = встроенный «вдох».");
+                "Свой звук готовности: WAV (16 бит PCM) в папке мода, например end.wav. Пусто = встроенный «вдох».");
             TestSoundOnReload = Config.Bind("Debug", "TestSoundOnReload", false,
-                "ТЕСТ: проигрывать звук конца окна каждый раз, когда конфиг перечитан (сохраните файл в игре, чтобы послушать).");
+                "ТЕСТ: проигрывать звук готовности каждый раз, когда конфиг перечитан (сохраните файл в игре, чтобы послушать).");
             HotReload = Config.Bind("Debug", "HotReload", true,
                 "Перечитывать конфиг прямо в игре, как только файл сохранён. Без перезапуска не меняются: " +
                 "BlockGrabs, LogHeroFsm, LogHeroMethodCalls, IconFrameFile, IconGlowFile.");
@@ -412,11 +412,12 @@ namespace SilksongNoDashAttackDamage
 
         private void Update()
         {
-            // Окно закончилось (само или прервано лечением): один раз играем звук.
-            if (InvulnerableUntil > 0f && _endSoundFor != InvulnerableUntil && Time.time > InvulnerableUntil)
+            // Кулдаун закончился, неуязвимость снова доступна: один раз играем звук
+            // (одновременно с эффектом готовности).
+            if (InvulnerableUntil > 0f && _endSoundFor != InvulnerableUntil && Time.time >= ReadyAt)
             {
                 _endSoundFor = InvulnerableUntil;
-                if (Time.time - InvulnerableUntil < 0.25f && EndSoundVolume.Value > 0f && GameStateReader.IsVisible())
+                if (Time.time - ReadyAt < 0.25f && EndSoundVolume.Value > 0f && GameStateReader.IsVisible())
                     EndSound.Play(EndSoundVolume.Value, Path.GetDirectoryName(Info.Location), EndSoundFile.Value);
             }
 
@@ -1117,7 +1118,7 @@ namespace SilksongNoDashAttackDamage
     {
         public const string Guid = "local.silksong.nodashattackdamage";
         public const string Name = "No Damage After Sprint Attack";
-        public const string Version = "2.3.3";
+        public const string Version = "2.4.0";
     }
 
     /// <summary>
@@ -1442,7 +1443,7 @@ namespace SilksongNoDashAttackDamage
     }
 
     /// <summary>
-    /// Звук конца окна. Модуль звука Unity 6 (netstandard 2.1) к net472 не подключается,
+    /// Звук готовности (кулдаун прошёл). Модуль звука Unity 6 (netstandard 2.1) к net472 не подключается,
     /// поэтому AudioClip и AudioSource используются через reflection.
     /// </summary>
     internal static class EndSound
