@@ -1,4 +1,8 @@
-# No Damage After Sprint Attack — Hollow Knight: Silksong
+# Hunter's Grace — Hollow Knight: Silksong
+
+*Short invulnerability after bold nail and needle strikes.*
+
+Раньше мод назывался «No Damage After Sprint Attack». Папка мода и файл настроек остались прежними, поэтому обновление сохраняет ваши настройки.
 
 Версия 2.0.1 · BepInEx 5 · [English below](#english)
 

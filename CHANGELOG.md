@@ -4,6 +4,8 @@
 
 ## Следующая версия (готовится)
 
+**Мод переименован в «Hunter's Grace»** (раньше «No Damage After Sprint Attack»): он давно защищает не только после атаки со спринта. Папка мода и файл настроек остались прежними.
+
 Эта версия меняет баланс: неуязвимость стала наградой за смелую атаку, а не постоянной защитой. Ещё появились эффект и звук, которые показывают, что неуязвимость снова доступна.
 
 **Баланс**
@@ -35,6 +37,8 @@
 ## English
 
 ### Next version (in progress)
+
+**The mod is renamed to Hunter's Grace** (formerly No Damage After Sprint Attack), since it no longer covers only the sprint attack. The mod folder and the config file keep their old names.
 
 This version changes the balance: invulnerability is a reward for a bold strike, not constant protection. A visual and sound cue now shows when it is available again.
 

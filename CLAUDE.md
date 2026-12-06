@@ -4,7 +4,7 @@
 
 ## Что это
 
-BepInEx-мод для Hollow Knight: Silksong. Неуязвимость (i-frames) за два приёма:
+BepInEx-мод «Hunter's Grace» (раньше «No Damage After Sprint Attack») для Hollow Knight: Silksong. Внутренние имена остались старыми, чтобы не терялся конфиг игроков: GUID `local.silksong.nodashattackdamage`, сборка и папка `SilksongNoDashAttackDamage`. Неуязвимость (i-frames) за два приёма:
 - атака гвоздём со спринта, попавшая по врагу (блок врага тоже считается): 1,5 с;
 - бросок иглы (гарпун, автомат `Harpoon Dash`), попавший по врагу: 0,8 с.
 

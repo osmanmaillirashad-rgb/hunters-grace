@@ -12,9 +12,9 @@ using UnityEngine;
 namespace SilksongNoDashAttackDamage
 {
     /// <summary>
-    /// Атака со спринта даёт короткую неуязвимость (урон через HeroController.TakeDamage блокируется).
-    /// Имя состояния спринта в HeroController.cState задаётся в конфиге, его можно найти
-    /// в логе при включённом LogStateChanges.
+    /// Hunter's Grace (раньше No Damage After Sprint Attack): короткая неуязвимость за атаку со спринта
+    /// и бросок иглы, попавшие по врагу. Внутренние имена (GUID, сборка, пространство имён, папка мода)
+    /// остались прежними, чтобы старый конфиг продолжал подхватываться.
     /// </summary>
     [BepInPlugin(PluginInfo.Guid, PluginInfo.Name, PluginInfo.Version)]
     public class Plugin : BaseUnityPlugin
@@ -1117,8 +1117,8 @@ namespace SilksongNoDashAttackDamage
     internal static class PluginInfo
     {
         public const string Guid = "local.silksong.nodashattackdamage";
-        public const string Name = "No Damage After Sprint Attack";
-        public const string Version = "2.4.0";
+        public const string Name = "Hunter's Grace";
+        public const string Version = "2.5.0";
     }
 
     /// <summary>
