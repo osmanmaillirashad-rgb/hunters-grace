@@ -40,4 +40,18 @@
     </Reference>
   </ItemGroup>
 
+  <!--
+    После сборки копирует DLL в папку мода в игре (BepInEx\plugins\HuntersGrace), если она есть.
+    Игру перед сборкой надо закрыть: пока она запущена, DLL занята и не перезаписывается.
+    Отключить: dotnet build -p:CopyToGame=false
+  -->
+  <PropertyGroup>
+    <CopyToGame Condition="'$(CopyToGame)' == ''">true</CopyToGame>
+    <ModDir>$(SilksongDir)\BepInEx\plugins\HuntersGrace</ModDir>
+  </PropertyGroup>
+  <Target Name="CopyToGame" AfterTargets="Build" Condition="'$(CopyToGame)' == 'true' And Exists('$(ModDir)')">
+    <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll" DestinationFolder="$(ModDir)" />
+    <Message Importance="high" Text="Hunter's Grace: DLL скопирована в $(ModDir)" />
+  </Target>
+
 </Project>
