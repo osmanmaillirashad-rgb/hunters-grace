@@ -53,9 +53,6 @@ namespace HuntersGrace
         internal static ConfigEntry<float> AttackGrace;
         internal static ConfigEntry<bool> BlockGrabs;
         internal static ConfigEntry<string> ProtectedDamageTypes;
-        internal static ConfigEntry<bool> NeedleThrowInvulnerable;
-        internal static ConfigEntry<float> NeedleThrowSeconds;
-        internal static ConfigEntry<bool> NeedleThrowRequireHit;
         internal static ConfigEntry<bool> VerboseLog;
         internal static ConfigEntry<bool> HotReload;
         internal static ConfigEntry<float> EndSoundVolume;
@@ -170,7 +167,7 @@ namespace HuntersGrace
                 "Типы атак (через запятую), которые считаются попаданием. Названия смотрите в логе: " +
                 "строка 'Enemy hit: attackType=...'. Пустое значение отключает фильтр.");
             Cooldown = Config.Bind("Balance", "Cooldown", 2.0f,
-                "Общий кулдаун на оба приёма: сколько секунд после конца окна неуязвимость недоступна. " +
+                "Кулдаун: сколько секунд после конца окна неуязвимость недоступна. " +
                 "Попадания во время окна и кулдауна ничего не дают и кулдаун не продлевают.");
             SprintGrace = Config.Bind("General", "SprintGrace", 0.3f,
                 "Атака считается атакой со спринта, если спринт закончился не раньше, чем столько секунд назад.");
@@ -218,13 +215,6 @@ namespace HuntersGrace
             AttackGrace = Config.Bind("General", "AttackGrace", 0.5f,
                 "Если атака врага началась во время неуязвимости (её удар был заблокирован), " +
                 "её продолжение не ранит ещё столько секунд после конца окна. 0 = выключено.");
-            NeedleThrowInvulnerable = Config.Bind("Needle Throw", "Enabled", true,
-                "Давать неуязвимость за бросок иглы (гарпун: Hornet бросает иглу и подтягивается к врагу).");
-            NeedleThrowSeconds = Config.Bind("Needle Throw", "InvulnerabilitySeconds", 0.7f,
-                "Сколько секунд длится неуязвимость после броска иглы.");
-            NeedleThrowRequireHit = Config.Bind("Needle Throw", "RequireEnemyHit", true,
-                "true: окно открывается, когда Hornet долетела до врага и отскочила от него. " +
-                "false: окно открывается сразу при броске, даже мимо.");
             ProtectedDamageTypes = Config.Bind("General", "ProtectedDamageTypes", "ENEMY, EXPLOSION, NON_HAZARD",
                 "От каких типов урона защищает неуязвимость (через запятую). Остальные, например шипы (SPIKES), " +
                 "кислота (ACID), лава (LAVA), ранят как обычно. Тип каждого удара пишется в лог при VerboseLog = true.");
@@ -262,7 +252,7 @@ namespace HuntersGrace
             HealthGuard.Apply(harmony);
             if (BlockGrabs.Value)
                 GrabGuard.Apply(harmony);
-            NeedleThrowWatcher.Apply(harmony);
+            HeroFsmWatcher.Apply(harmony);
             if (LogHeroFsm.Value)
                 FsmLogger.Apply(harmony);
             if (LogHeroMethodCalls.Value)
@@ -1116,7 +1106,7 @@ namespace HuntersGrace
     {
         public const string Guid = "silksong.huntersgrace";
         public const string Name = "Hunter's Grace";
-        public const string Version = "1.0.0";
+        public const string Version = "1.1.0";
     }
 
     /// <summary>
@@ -1250,7 +1240,6 @@ namespace HuntersGrace
 
         private static void HitPostfix(object __instance, object[] __args, int __state)
         {
-            NeedleThrowWatcher.OnEnemyHit();
             if (Time.time > Plugin.PendingUntil) return;
 
             string type = HitReader.ReadAttackType(__args);
@@ -2286,34 +2275,19 @@ namespace HuntersGrace
     }
 
     /// <summary>
-    /// Бросок иглы: следит за автоматом "Harpoon Dash" на Hornet.
-    /// "Throw" — игла брошена, "Enemy Bounce" — Hornet долетела до врага и отскочила.
-    /// Сравнение идёт по ссылке на автомат, так что переходы остальных автоматов почти ничего не стоят.
+    /// Следит за автоматами Hornet (сравнение по ссылке, так что переходы остальных автоматов почти ничего не стоят):
+    /// "Bind": начало лечения прерывает окно неуязвимости;
+    /// "Harpoon Dash": бросок иглы окна не даёт, но попадание иглой не должно засчитаться
+    /// как попадание атакой со спринта, поэтому на "Antic" ожидание попадания сбрасывается.
     /// </summary>
-    internal static class NeedleThrowWatcher
+    internal static class HeroFsmWatcher
     {
-        private const string FsmName = "Harpoon Dash";
+        private const string HarpoonFsmName = "Harpoon Dash";
+        private const string BindFsmName = "Bind";
         private static Type _pmType;
         private static PropertyInfo _pmFsmName, _pmFsm, _stateName;
-        private static object _fsm, _bindFsm;
+        private static object _harpoonFsm, _bindFsm;
         private static HeroController _fsmHero;
-        private const string BindFsmName = "Bind";
-
-        // Отскок бывает и от элементов окружения, поэтому окно открывается,
-        // только если за этот бросок игла или Hornet действительно попали по врагу (HealthManager.Hit).
-        private static bool _active, _hitEnemy;
-        private static float _bounceAt = -999f;
-        private const float LateHitWindow = 0.2f;
-
-        internal static void OnEnemyHit()
-        {
-            if (_active) _hitEnemy = true;
-            if (Time.time - _bounceAt <= LateHitWindow)
-            {
-                _bounceAt = -999f;
-                Plugin.OpenWindowFor(Plugin.NeedleThrowSeconds.Value, "needle throw");
-            }
-        }
 
         internal static void Apply(Harmony harmony)
         {
@@ -2322,7 +2296,7 @@ namespace HuntersGrace
             _pmType = AccessTools.TypeByName("PlayMakerFSM");
             if (fsmType == null || stateType == null || _pmType == null)
             {
-                Plugin.Log.LogWarning("NeedleThrow: PlayMaker types not found");
+                Plugin.Log.LogWarning("HeroFsmWatcher: PlayMaker types not found");
                 return;
             }
             _pmFsmName = AccessTools.Property(_pmType, "FsmName");
@@ -2331,31 +2305,30 @@ namespace HuntersGrace
             var target = AccessTools.Method(fsmType, "EnterState", new[] { stateType });
             if (target == null || _pmFsmName == null || _pmFsm == null || _stateName == null)
             {
-                Plugin.Log.LogWarning("NeedleThrow: Fsm.EnterState or properties not found");
+                Plugin.Log.LogWarning("HeroFsmWatcher: Fsm.EnterState or properties not found");
                 return;
             }
-            harmony.Patch(target, postfix: new HarmonyMethod(typeof(NeedleThrowWatcher).GetMethod(nameof(Postfix),
+            harmony.Patch(target, postfix: new HarmonyMethod(typeof(HeroFsmWatcher).GetMethod(nameof(Postfix),
                 BindingFlags.NonPublic | BindingFlags.Static)));
-            Plugin.Dbg("NeedleThrow: watching hero FSM '" + FsmName + "'");
+            Plugin.Dbg("HeroFsmWatcher: watching hero FSMs '" + BindFsmName + "' and '" + HarpoonFsmName + "'");
         }
 
-        private static object HeroFsm()
+        private static void FindFsms()
         {
             var hero = Plugin.Hero;
-            if (hero == null) return null;
-            if (ReferenceEquals(hero, _fsmHero) && _fsm != null) return _fsm;
+            if (hero == null) return;
+            if (ReferenceEquals(hero, _fsmHero) && _bindFsm != null && _harpoonFsm != null) return;
             _fsmHero = hero;
-            _fsm = null;
+            _harpoonFsm = null;
             _bindFsm = null;
             foreach (var c in hero.GetComponents(_pmType))
             {
                 string n = _pmFsmName.GetValue(c, null) as string;
-                if (n == FsmName) _fsm = _pmFsm.GetValue(c, null);
+                if (n == HarpoonFsmName) _harpoonFsm = _pmFsm.GetValue(c, null);
                 else if (n == BindFsmName) _bindFsm = _pmFsm.GetValue(c, null);
             }
-            if (_fsm == null) Plugin.Log.LogWarning("NeedleThrow: FSM '" + FsmName + "' not found on hero");
-            if (_bindFsm == null) Plugin.Log.LogWarning("Bind FSM '" + BindFsmName + "' not found on hero");
-            return _fsm;
+            if (_harpoonFsm == null) Plugin.Log.LogWarning("FSM '" + HarpoonFsmName + "' not found on hero");
+            if (_bindFsm == null) Plugin.Log.LogWarning("FSM '" + BindFsmName + "' not found on hero");
         }
 
         private static void Postfix(object __instance, object state)
@@ -2363,7 +2336,7 @@ namespace HuntersGrace
             try
             {
                 if (state == null) return;
-                var fsm = HeroFsm();
+                FindFsms();
 
                 // Лечение (Bind) прерывает окно: значок гаснет, кулдаун идёт с этого момента.
                 if (_bindFsm != null && ReferenceEquals(__instance, _bindFsm))
@@ -2373,44 +2346,16 @@ namespace HuntersGrace
                     return;
                 }
 
-                if (!Plugin.NeedleThrowInvulnerable.Value || !ReferenceEquals(__instance, fsm)) return;
-
-                string name = _stateName.GetValue(state, null) as string;
-                if (name == "Antic")
+                if (_harpoonFsm != null && ReferenceEquals(__instance, _harpoonFsm) &&
+                    (_stateName.GetValue(state, null) as string) == "Antic")
                 {
-                    // Попадание иглой не должно засчитываться как попадание атакой со спринта.
                     Plugin.PendingUntil = -999f;
-                    _active = true;
-                    _hitEnemy = false;
-                    _bounceAt = -999f;
-                }
-                else if (name == "Harpoon Dash End" || name == "Idle")
-                {
-                    _active = false;
-                }
-                else if (!Plugin.NeedleThrowRequireHit.Value)
-                {
-                    if (name == "Throw")
-                        Plugin.OpenWindowFor(Plugin.NeedleThrowSeconds.Value, "needle throw");
-                }
-                else if (name == "Enemy Bounce")
-                {
-                    if (_hitEnemy)
-                    {
-                        _hitEnemy = false;
-                        Plugin.OpenWindowFor(Plugin.NeedleThrowSeconds.Value, "needle throw");
-                    }
-                    else
-                    {
-                        // Удар мог засчитаться на кадр позже отскока: ждём его недолго.
-                        _bounceAt = Time.time;
-                        Plugin.Dbg("Needle throw bounce without an enemy hit yet");
-                    }
+                    Plugin.Dbg("Needle throw started: sprint attack hit wait cancelled");
                 }
             }
             catch (Exception e)
             {
-                Plugin.Log.LogError("NeedleThrow: " + e.Message);
+                Plugin.Log.LogError("HeroFsmWatcher: " + e.Message);
             }
         }
     }

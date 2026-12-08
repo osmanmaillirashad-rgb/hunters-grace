@@ -2,6 +2,13 @@
 
 Здесь по версиям написано, что изменилось в моде и как это заметно в игре. [English below](#english)
 
+## 1.1.0
+
+**Бросок иглы больше не даёт неуязвимость.** Игрок, попробовавший мод, написал, что она лишняя: сам бросок иглы уже очень сильный приём, и награда за него делала игру слишком лёгкой. Остаётся неуязвимость только за атаку со спринта.
+
+- Окно неуязвимости теперь даёт только атака со спринта, попавшая по врагу. Всё остальное (кулдаун 2 секунды, лечение прерывает окно, эффект и звук готовности, значок) работает как в 1.0.0.
+- Из настроек убран раздел `[Needle Throw]`. Если вы меняли в нём значения, эти строки в вашем файле настроек теперь ни на что не влияют, раздел можно удалить.
+
 ## 1.0.0
 
 **Первая версия под новым названием «Hunter's Grace»** (раньше «No Damage After Sprint Attack»): мод давно защищает не только после атаки со спринта, поэтому нумерация версий начинается заново.
@@ -37,6 +44,13 @@
 
 <a name="english"></a>
 ## English
+
+### 1.1.0
+
+**The needle throw no longer gives invulnerability.** A player who tried the mod said it was too much: the needle throw is already a very strong move, and rewarding it made the game too easy. Only the sprint attack gives invulnerability now.
+
+- Only a sprint attack that hits an enemy opens the window. Everything else (2-second cooldown, healing ends the window, the ready effect and sound, the icon) works as in 1.0.0.
+- The `[Needle Throw]` section is gone from the settings. If you changed values there, those lines in your config no longer do anything and the section can be deleted.
 
 ### 1.0.0
 

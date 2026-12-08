@@ -1,13 +1,12 @@
 # Hunter's Grace — Hollow Knight: Silksong
 
-*Short invulnerability after bold nail and needle strikes.*
+*Short invulnerability after a bold sprint attack.*
 
-Версия 1.0.0 · BepInEx 5 · [English below](#english) · [Что нового](CHANGELOG.md)
+Версия 1.1.0 · BepInEx 5 · [English below](#english) · [Что нового](CHANGELOG.md)
 
-Игра наказывает за смелую атаку: после атаки со спринта или броска иглы Hornet какое-то время не может уклониться. Мод даёт за такую атаку короткую неуязвимость, если удар попал по врагу:
+Игра наказывает за смелую атаку: после атаки со спринта Hornet какое-то время не может уклониться. Мод даёт за такую атаку короткую неуязвимость, если удар попал по врагу.
 
-- **Атака со спринта.** Рывок, зажатый бег, атака без остановки. Если удар гвоздём попал по врагу (даже если враг заблокировал удар), Hornet неуязвима 1,5 секунды.
-- **Бросок иглы.** Когда Hornet долетела до врага и отскочила от него, она неуязвима 0,7 секунды. Отскок от стен и предметов окружения не считается.
+**Атака со спринта.** Рывок, зажатый бег, атака без остановки. Если удар гвоздём попал по врагу (даже если враг заблокировал удар), Hornet неуязвима 1,5 секунды. За бросок иглы неуязвимости нет (она была в 1.0.0, но оказалась лишней).
 
 Пока действует неуязвимость:
 - удары врагов не проходят, включая особые атаки;
@@ -15,7 +14,7 @@
 - если атака врага началась во время неуязвимости, её продолжение не ранит ещё 0,5 секунды после конца окна.
 
 Ограничения:
-- **Кулдаун 2 секунды** после окна, общий для обоих приёмов. Попадания во время окна и кулдауна новое окно не дают.
+- **Кулдаун 2 секунды** после окна. Попадания во время окна и кулдауна новое окно не дают.
 - **Лечение прерывает неуязвимость.**
 - **Ловушки ранят как обычно:** шипы, кислота, лава, мороз и другие опасности уровня.
 
@@ -46,10 +45,7 @@
 | General | `ProtectedDamageTypes` | ENEMY, EXPLOSION, NON_HAZARD | От каких типов урона защищает неуязвимость. Добавьте `SPIKES`, `ACID`, `LAVA`, чтобы защищала и от ловушек |
 | General | `BlockGrabs` | true | Захваты врагов не срабатывают во время неуязвимости |
 | General | `ShowIndicator` | true | Значок над Hornet |
-| Needle Throw | `Enabled` | true | Неуязвимость за бросок иглы |
-| Needle Throw | `InvulnerabilitySeconds` | 0.7 | Длительность неуязвимости за бросок иглы |
-| Needle Throw | `RequireEnemyHit` | true | `false`: окно открывается при любом броске, даже мимо |
-| Balance | `Cooldown` | 2 | Общий кулдаун после окна, в секундах |
+| Balance | `Cooldown` | 2 | Кулдаун после окна, в секундах |
 | Balance | `RequireEnemyHit` | true | `false`: атака со спринта даёт окно и без попадания |
 | Balance | `RequireDamage` | false | `true`: блок врага не считается попаданием |
 | Balance | `AllowedAttackTypes` | Nail | Какие типы атак считаются попаданием |
@@ -81,10 +77,9 @@ MIT, см. [LICENSE](LICENSE).
 <a name="english"></a>
 ## English
 
-The game punishes bold attacks: after a sprint attack or a needle throw, Hornet cannot dodge for a moment. This mod rewards such an attack with brief invulnerability when it hits an enemy:
+The game punishes bold attacks: after a sprint attack, Hornet cannot dodge for a moment. This mod rewards such an attack with brief invulnerability when it hits an enemy.
 
-- **Sprint attack** (dash, keep running, attack without stopping): if the nail hits an enemy (a blocked hit counts too), Hornet is invulnerable for 1.5 s.
-- **Needle throw**: when Hornet reaches an enemy and bounces off it, she is invulnerable for 0.7 s. Bouncing off walls and scenery does not count.
+**Sprint attack** (dash, keep running, attack without stopping): if the nail hits an enemy (a blocked hit counts too), Hornet is invulnerable for 1.5 s. A needle throw gives nothing (it did in 1.0.0, but turned out to be too much).
 
 While invulnerable:
 - enemy hits do not get through, including special attacks;
@@ -92,7 +87,7 @@ While invulnerable:
 - an enemy attack that started during the window cannot hurt for 0.5 s after the window ends.
 
 Limits:
-- **2-second cooldown** after a window, shared by both moves. Hits during the window or the cooldown do not give a new window.
+- **2-second cooldown** after a window. Hits during the window or the cooldown do not give a new window.
 - **Healing ends invulnerability.**
 - **Hazards hurt as usual:** spikes, acid, lava, frost and other level hazards.
 
