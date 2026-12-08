@@ -6,7 +6,8 @@
 
 **Бросок иглы больше не даёт неуязвимость.** Игрок, попробовавший мод, написал, что она лишняя: сам бросок иглы уже очень сильный приём, и награда за него делала игру слишком лёгкой. Остаётся неуязвимость только за атаку со спринта.
 
-- Окно неуязвимости теперь даёт только атака со спринта, попавшая по врагу. Всё остальное (кулдаун 2 секунды, лечение прерывает окно, эффект и звук готовности, значок) работает как в 1.0.0.
+- Окно неуязвимости теперь даёт только атака со спринта, попавшая по врагу. Лечение прерывает окно, эффект и звук готовности, значок работают как в 1.0.0.
+- **Кулдаун стал короче: 1,25 секунды вместо 2.** Новое окно можно получить быстрее, как в Hollow Knight, где теневой рывок восстанавливается примерно за 1,5 секунды. Если у вас сохранён старый файл настроек, в нём останется `Cooldown = 2`: поставьте 1.25 или удалите строку.
 - Из настроек убран раздел `[Needle Throw]`. Если вы меняли в нём значения, эти строки в вашем файле настроек теперь ни на что не влияют, раздел можно удалить.
 
 ## 1.0.0
@@ -49,7 +50,8 @@
 
 **The needle throw no longer gives invulnerability.** A player who tried the mod said it was too much: the needle throw is already a very strong move, and rewarding it made the game too easy. Only the sprint attack gives invulnerability now.
 
-- Only a sprint attack that hits an enemy opens the window. Everything else (2-second cooldown, healing ends the window, the ready effect and sound, the icon) works as in 1.0.0.
+- Only a sprint attack that hits an enemy opens the window. Healing ending the window, the ready effect and sound, and the icon work as in 1.0.0.
+- **The cooldown is shorter: 1.25 s instead of 2 s.** A new window comes back sooner, closer to the shadow dash in Hollow Knight, which recharges in about 1.5 s. If you have an old config file, it keeps `Cooldown = 2`: set it to 1.25 or delete the line.
 - The `[Needle Throw]` section is gone from the settings. If you changed values there, those lines in your config no longer do anything and the section can be deleted.
 
 ### 1.0.0

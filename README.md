@@ -14,7 +14,7 @@
 - если атака врага началась во время неуязвимости, её продолжение не ранит ещё 0,5 секунды после конца окна.
 
 Ограничения:
-- **Кулдаун 2 секунды** после окна. Попадания во время окна и кулдауна новое окно не дают.
+- **Кулдаун 1,25 секунды** после окна. Попадания во время окна и кулдауна новое окно не дают.
 - **Лечение прерывает неуязвимость.**
 - **Ловушки ранят как обычно:** шипы, кислота, лава, мороз и другие опасности уровня.
 
@@ -45,7 +45,7 @@
 | General | `ProtectedDamageTypes` | ENEMY, EXPLOSION, NON_HAZARD | От каких типов урона защищает неуязвимость. Добавьте `SPIKES`, `ACID`, `LAVA`, чтобы защищала и от ловушек |
 | General | `BlockGrabs` | true | Захваты врагов не срабатывают во время неуязвимости |
 | General | `ShowIndicator` | true | Значок над Hornet |
-| Balance | `Cooldown` | 2 | Кулдаун после окна, в секундах |
+| Balance | `Cooldown` | 1.25 | Кулдаун после окна, в секундах |
 | Balance | `RequireEnemyHit` | true | `false`: атака со спринта даёт окно и без попадания |
 | Balance | `RequireDamage` | false | `true`: блок врага не считается попаданием |
 | Balance | `AllowedAttackTypes` | Nail | Какие типы атак считаются попаданием |
@@ -87,7 +87,7 @@ While invulnerable:
 - an enemy attack that started during the window cannot hurt for 0.5 s after the window ends.
 
 Limits:
-- **2-second cooldown** after a window. Hits during the window or the cooldown do not give a new window.
+- **1.25-second cooldown** after a window. Hits during the window or the cooldown do not give a new window.
 - **Healing ends invulnerability.**
 - **Hazards hurt as usual:** spikes, acid, lava, frost and other level hazards.
 
