@@ -166,7 +166,7 @@ namespace HuntersGrace
             AllowedAttackTypes = Config.Bind("Balance", "AllowedAttackTypes", "Nail",
                 "Типы атак (через запятую), которые считаются попаданием. Названия смотрите в логе: " +
                 "строка 'Enemy hit: attackType=...'. Пустое значение отключает фильтр.");
-            Cooldown = Config.Bind("Balance", "Cooldown", 1.25f,
+            Cooldown = Config.Bind("Balance", "Cooldown", 1.35f,
                 "Кулдаун: сколько секунд после конца окна неуязвимость недоступна. " +
                 "Попадания во время окна и кулдауна ничего не дают и кулдаун не продлевают.");
             SprintGrace = Config.Bind("General", "SprintGrace", 0.3f,
